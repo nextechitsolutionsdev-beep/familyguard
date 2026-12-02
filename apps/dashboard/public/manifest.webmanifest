@@ -1,0 +1,9 @@
+{
+  "name": "FamilyGuard",
+  "short_name": "FamilyGuard",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#3557e6",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

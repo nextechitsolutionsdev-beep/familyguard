@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.gradle/
+tools/
+data/
+*.apk
+# The ready-to-install child app is shipped with the server image (Dockerfile copies release/).
+!release/FamilyGuard-Child.apk
+*.keystore
+.env
+!.env.example
+local.properties
+*.log
+# Shared TEST signing key is intentionally kept (not a secret, never used for Play releases).
+!apps/child-android/keys/team-debug.keystore
+share/

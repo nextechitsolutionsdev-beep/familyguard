@@ -1,0 +1,13 @@
+# Keep the Docker build context small and free of secrets.
+**/node_modules
+**/dist
+**/build
+**/.gradle
+apps/child-android
+share
+.git
+**/.env
+**/*.log
+docs
+scripts
+*.bat

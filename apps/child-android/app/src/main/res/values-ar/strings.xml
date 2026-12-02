@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FamilyGuard</string>
+
+    <string name="choose_language">اختار اللغة</string>
+    <string name="welcome_title">أهلًا! ده FamilyGuard</string>
+    <string name="welcome_body">أهلك بيستخدموا FamilyGuard عشان يحطوا قواعد للموبايل ده: أنهي تطبيقات تستخدمها، ولمدة قد إيه، وإمتى النت يبقى شغال.\n\nمفيش حاجة مستخبية: تقدر تفتح التطبيق ده في أي وقت وتشوف قواعدك. FamilyGuard مش بيقرا رسايلك ولا صورك ولا اللي بتكتبه.</string>
+    <string name="next">التالي</string>
+    <string name="connect_title">ربط الموبايل ده</string>
+    <string name="connect_body">ولي أمرك هيلاقي عنوان السيرفر وكود الربط في لوحة تحكم FamilyGuard. اكتبهم هنا.</string>
+    <string name="server_address">عنوان السيرفر</string>
+    <string name="pairing_code">كود الربط</string>
+    <string name="connect">اربط</string>
+    <string name="connecting">جاري الربط…</string>
+    <string name="err_code">الكود غلط أو انتهت صلاحيته. اطلب كود جديد من ولي أمرك.</string>
+    <string name="err_network">مش قادرين نوصل للسيرفر. اتأكد من العنوان وإن الموبايل على نفس الواي فاي.</string>
+    <string name="err_generic">حصلت مشكلة (%1$s). حاول تاني.</string>
+
+    <string name="perm_title">اسمح لـ FamilyGuard يشتغل</string>
+    <string name="perm_body">دوس على كل خطوة وشغّلها. دول بيخلّوا FamilyGuard يطبّق قواعد أهلك.</string>
+    <string name="perm_usage">معرفة التطبيق المفتوح</string>
+    <string name="perm_usage_desc">ضروري عشان قواعد التطبيقات وحساب وقت الاستخدام. دوّر على FamilyGuard في القايمة وشغّله.</string>
+    <string name="perm_overlay">إظهار شاشة المنع</string>
+    <string name="perm_overlay_desc">ضروري عشان نغطّي أي تطبيق مش مسموح دلوقتي.</string>
+    <string name="perm_vpn">التحكم في الإنترنت</string>
+    <string name="perm_vpn_desc">بيخلّي أهلك يقدروا يوقفوا النت. بيشتغل جوه الموبايل بس، ومفيش أي بيانات بتتبعت لأي مكان.</string>
+    <string name="perm_notifications">الإشعارات</string>
+    <string name="perm_notifications_desc">بتوضح إن FamilyGuard شغال.</string>
+    <string name="perm_battery">الشغل في الخلفية</string>
+    <string name="perm_battery_desc">مستحسن: بيمنع الموبايل إنه يقفل FamilyGuard عشان يوفّر البطارية.</string>
+    <string name="grant">شغّل</string>
+    <string name="granted">شغال ✓</string>
+    <string name="continue_">كمّل</string>
+    <string name="optional">اختياري</string>
+
+    <string name="status_title">قواعدي النهارده</string>
+    <string name="linked_as">مربوط باسم %1$s</string>
+    <string name="protection_ok">FamilyGuard شغال</string>
+    <string name="protection_missing">في صلاحيات مقفولة. القواعد ممكن ماتشتغلش.</string>
+    <string name="fix_permissions">صلّح الصلاحيات</string>
+    <string name="internet_paused">النت متوقف من أهلك</string>
+    <string name="internet_paused_until">النت متوقف لحد %1$s</string>
+    <string name="internet_quota_used">باقة النت بتاعة النهارده خلصت</string>
+    <string name="internet_quota">النت النهارده: %1$s من %2$s</string>
+    <string name="device_paused">الموبايل متوقف من أهلك</string>
+    <string name="blocked_apps">مش مسموح</string>
+    <string name="limited_apps">وقت محدد</string>
+    <string name="always_allowed_apps">مسموح دايمًا</string>
+    <string name="limit_line">%1$s: استخدمت %2$d من %3$d دقيقة</string>
+    <string name="no_rules">مفيش قواعد على التطبيقات دلوقتي.</string>
+    <string name="last_sync">آخر تحديث من أهلك: %1$s</string>
+    <string name="never">لسه</string>
+    <string name="language">اللغة</string>
+    <string name="unlinked">أهلك فصلوا الموبايل ده.</string>
+
+    <string name="block_title">مش متاح دلوقتي</string>
+    <string name="block_app">أهلك قفلوا %1$s.</string>
+    <string name="block_limit">خلّصت الوقت المسموح لـ %1$s النهارده (%2$d دقيقة).</string>
+    <string name="block_paused">الموبايل متوقف دلوقتي من أهلك.</string>
+    <string name="block_home">ارجع للشاشة الرئيسية</string>
+    <string name="block_hint">المكالمات ومكالمات الطوارئ شغالة دايمًا.</string>
+
+    <string name="channel_status">حالة FamilyGuard</string>
+    <string name="notif_active">FamilyGuard شغال</string>
+    <string name="notif_active_body">دوس عشان تشوف قواعدك.</string>
+
+    <string name="scan_title">ربط الموبايل ده</string>
+    <string name="scan_body">ولي أمرك يفتح لوحة تحكم FamilyGuard، ويدخل على صفحتك، ويدوس \"ربط موبايل جديد\". بعدها امسح المربع اللي هيظهر هناك.</string>
+    <string name="scan_button">امسح الكود</string>
+    <string name="scan_manual">اكتب الكود بإيدك</string>
+    <string name="scan_unavailable">ماسح الكاميرا مش متاح على الموبايل ده. اكتب الكود بإيدك.</string>
+    <string name="scan_invalid">ده مش كود ربط FamilyGuard. امسح الكود اللي في لوحة التحكم.</string>
+    <string name="confirm_link_title">تربط الموبايل بسيرفر FamilyGuard ده؟</string>
+    <string name="confirm_link_body">كمّل بس لو ولي أمرك هو اللي ورّاك الكود ده.
+
+السيرفر: %1$s</string>
+    <string name="back">رجوع</string>
+    <string name="transparency_short">FamilyGuard بيخلّي أهلك يحطوا قواعد للموبايل ده. مش بيقرا رسايلك ولا صورك ولا اللي بتكتبه، وتقدر تشوف قواعدك هنا في أي وقت.</string>
+    <string name="linked_ok">اتربط! دلوقتي اسمح بكام حاجة عشان يشتغل.</string>
+
+    <string name="perm_uninstall">الحماية من الإلغاء</string>
+    <string name="perm_uninstall_desc">مستحسن: FamilyGuard مش هيتمسح غير لما الحماية دي تتقفل من الإعدادات، وأهلك هيعرفوا لو ده حصل.</string>
+    <string name="admin_explanation">أهلك طلبوا إن FamilyGuard يفضل على الموبايل ده. لو قفلت الخاصية دي، هيوصلهم تنبيه.</string>
+    <string name="admin_disable_warning">لو قفلت دي، أهلك هيوصلهم تنبيه فورًا.</string>
+    <string name="all_rules_ok">كل حاجة تمام</string>
+    <string name="web_filter_on">حماية المواقع شغالة: المواقع غير المناسبة محظورة.</string>
+    <string name="uninstall_title">طلب إلغاء التثبيت</string>
+    <string name="uninstall_body">ولي أمرك طلب إلغاء تثبيت FamilyGuard من الموبايل ده. كل القواعد اتوقفت خلاص. دوس على الزرار اللي تحت، وبعدين دوس موافق.</string>
+    <string name="uninstall_button">إلغاء تثبيت FamilyGuard</string>
+    <string name="uninstall_notif">دوس هنا عشان تكمّل إلغاء تثبيت FamilyGuard</string>
+</resources>

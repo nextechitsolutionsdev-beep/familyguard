@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FamilyGuard</string>
+
+    <!-- Onboarding -->
+    <string name="choose_language">Choose language</string>
+    <string name="welcome_title">Hi! This is FamilyGuard</string>
+    <string name="welcome_body">Your parents use FamilyGuard to set rules for this phone: which apps you can use, for how long, and when the internet is on.\n\nNothing here is secret: you can always open this app to see your rules. FamilyGuard does NOT read your messages, photos or what you type.</string>
+    <string name="next">Next</string>
+    <string name="connect_title">Link this phone</string>
+    <string name="connect_body">Your parent sees a server address and a pairing code on the FamilyGuard dashboard. Type them here.</string>
+    <string name="server_address">Server address</string>
+    <string name="pairing_code">Pairing code</string>
+    <string name="connect">Link</string>
+    <string name="connecting">Linking…</string>
+    <string name="err_code">The code is wrong or expired. Ask your parent for a new code.</string>
+    <string name="err_network">Can\'t reach the server. Check the address and that the phone is on the same Wi-Fi.</string>
+    <string name="err_generic">Something went wrong (%1$s). Try again.</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">Allow FamilyGuard to work</string>
+    <string name="perm_body">Tap each item and turn it on. These let FamilyGuard apply your parents\' rules.</string>
+    <string name="perm_usage">See which app is open</string>
+    <string name="perm_usage_desc">Needed to apply app rules and count screen time. Find FamilyGuard in the list and switch it on.</string>
+    <string name="perm_overlay">Show the block screen</string>
+    <string name="perm_overlay_desc">Needed to cover an app that is not allowed right now.</string>
+    <string name="perm_vpn">Internet control</string>
+    <string name="perm_vpn_desc">Lets your parents pause the internet. Works only on this phone; your traffic is not sent anywhere.</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_notifications_desc">Shows that FamilyGuard is active.</string>
+    <string name="perm_battery">Keep running in the background</string>
+    <string name="perm_battery_desc">Recommended: stops the phone from closing FamilyGuard to save battery.</string>
+    <string name="grant">Turn on</string>
+    <string name="granted">On ✓</string>
+    <string name="continue_">Continue</string>
+    <string name="optional">Optional</string>
+
+    <!-- Status -->
+    <string name="status_title">My rules today</string>
+    <string name="linked_as">Linked to %1$s</string>
+    <string name="protection_ok">FamilyGuard is active</string>
+    <string name="protection_missing">Some permissions are off. Rules may not work.</string>
+    <string name="fix_permissions">Fix permissions</string>
+    <string name="internet_paused">Internet is paused by your parents</string>
+    <string name="internet_paused_until">Internet is paused until %1$s</string>
+    <string name="internet_quota_used">Today\'s internet allowance is used up</string>
+    <string name="internet_quota">Internet today: %1$s of %2$s</string>
+    <string name="device_paused">Phone is paused by your parents</string>
+    <string name="blocked_apps">Not allowed</string>
+    <string name="limited_apps">Time limits</string>
+    <string name="always_allowed_apps">Always allowed</string>
+    <string name="limit_line">%1$s: %2$d of %3$d min used</string>
+    <string name="no_rules">No app rules right now.</string>
+    <string name="last_sync">Last update from parents: %1$s</string>
+    <string name="never">not yet</string>
+    <string name="language">Language</string>
+    <string name="unlinked">This phone was unlinked by your parents.</string>
+
+    <!-- Block screen -->
+    <string name="block_title">Not available right now</string>
+    <string name="block_app">Your parents turned off %1$s.</string>
+    <string name="block_limit">You used all of today\'s time for %1$s (%2$d minutes).</string>
+    <string name="block_paused">The phone is paused by your parents right now.</string>
+    <string name="block_home">Go to home screen</string>
+    <string name="block_hint">Calls and emergency calls always work.</string>
+
+    <!-- Notification -->
+    <string name="channel_status">FamilyGuard status</string>
+    <string name="notif_active">FamilyGuard is active</string>
+    <string name="notif_active_body">Tap to see your rules.</string>
+
+    <!-- QR pairing -->
+    <string name="scan_title">Link this phone</string>
+    <string name="scan_body">On your parent\'s FamilyGuard dashboard, open the child\'s page and tap \"Link a new phone\". Then scan the square code shown there.</string>
+    <string name="scan_button">Scan the code</string>
+    <string name="scan_manual">Type the code instead</string>
+    <string name="scan_unavailable">The camera scanner isn\'t available on this phone. Type the code instead.</string>
+    <string name="scan_invalid">This isn\'t a FamilyGuard pairing code. Scan the code in the dashboard.</string>
+    <string name="confirm_link_title">Link to this FamilyGuard server?</string>
+    <string name="confirm_link_body">Only continue if your parent showed you this code.
+
+Server: %1$s</string>
+    <string name="back">Back</string>
+    <string name="transparency_short">FamilyGuard lets your parents set rules for this phone. It does not read your messages, photos or what you type, and you can always see your rules here.</string>
+    <string name="linked_ok">Linked! Now allow a few things so it can work.</string>
+
+    <!-- Uninstall protection -->
+    <string name="perm_uninstall">Uninstall protection</string>
+    <string name="perm_uninstall_desc">Recommended: FamilyGuard can only be removed after switching this off in Settings, and your parents are told if that happens.</string>
+    <string name="admin_explanation">Your parents asked FamilyGuard to stay on this phone. If you switch this off, they will be notified.</string>
+    <string name="admin_disable_warning">If you switch this off, your parents will be notified right away.</string>
+    <string name="all_rules_ok">You\'re all set</string>
+    <string name="web_filter_on">Website protection is on: unsuitable websites are blocked.</string>
+    <string name="uninstall_title">Removal requested</string>
+    <string name="uninstall_body">Your parent asked to remove FamilyGuard from this phone. All rules are already off. Tap the button below, then tap OK.</string>
+    <string name="uninstall_button">Uninstall FamilyGuard</string>
+    <string name="uninstall_notif">Tap to finish removing FamilyGuard</string>
+</resources>
