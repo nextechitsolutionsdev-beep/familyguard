@@ -33,7 +33,14 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // Ready-to-install files (child APK) at /download/... so the phone can download them directly.
   const downloadsDir = config.DOWNLOADS_DIR ? resolve(config.DOWNLOADS_DIR) : undefined;
   if (downloadsDir && existsSync(downloadsDir)) {
-    app.useStaticAssets(downloadsDir, { prefix: '/download/', index: false });
+    // Never cache the APK (browsers or Cloudflare): after an update, phones must get the new version at once.
+    app.useStaticAssets(downloadsDir, {
+      prefix: '/download/',
+      index: false,
+      etag: false,
+      lastModified: false,
+      setHeaders: (res: Response) => res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate'),
+    });
   }
 
   // Serve the parent dashboard (single-page app) from the same server, if it has been built.
