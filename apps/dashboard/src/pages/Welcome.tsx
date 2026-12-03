@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import LanguageSwitch from '../components/LanguageSwitch';
 
 export const ROLE_KEY = 'fg.role';
@@ -38,6 +38,9 @@ export default function WelcomePage() {
             <small>{t('welcome.childDesc')}</small>
           </span>
         </button>
+        <p className="center small legal-links">
+          <Link to="/privacy">{t('legal.privacy')}</Link> · <Link to="/terms">{t('legal.terms')}</Link>
+        </p>
         <LanguageSwitch />
       </div>
     </div>

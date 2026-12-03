@@ -56,6 +56,9 @@ export default function LoginPage() {
             <Link to="/welcome">{t('welcome.notParent')}</Link>
           </p>
         )}
+        <p className="center small legal-links">
+          <Link to="/privacy">{t('legal.privacy')}</Link> · <Link to="/terms">{t('legal.terms')}</Link>
+        </p>
         <LanguageSwitch />
       </form>
     </div>

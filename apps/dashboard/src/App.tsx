@@ -9,6 +9,7 @@ import LoginPage from './pages/Login';
 import NotificationsPage from './pages/Notifications';
 import RegisterPage from './pages/Register';
 import SettingsPage from './pages/Settings';
+import LegalPage from './pages/Legal';
 import GetAppPage from './pages/GetApp';
 import WelcomePage, { rememberedParent } from './pages/Welcome';
 
@@ -26,6 +27,8 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/welcome" element={<WelcomePage />} />
         <Route path="/get-app" element={<GetAppPage />} />
+        <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+        <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="*" element={inApp || rememberedParent() ? <LoginPage /> : <WelcomePage />} />
       </Routes>
     );
@@ -38,6 +41,8 @@ export default function App() {
         <Route path="/children/:childId/*" element={<ChildPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+        <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

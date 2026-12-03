@@ -294,5 +294,9 @@
     "step2": "Open it and choose \"This is a child's phone\".",
     "step3": "The parent taps \"Link a new phone\" in the dashboard, and the child scans the code.",
     "iphone": "For now the app is available for Android phones only."
+  },
+  "legal": {
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
   }
 }
