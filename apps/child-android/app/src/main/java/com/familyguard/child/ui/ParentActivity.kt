@@ -25,6 +25,17 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.lifecycle.lifecycleScope
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import com.familyguard.child.BuildConfig
 import com.familyguard.child.BuildConfigInfo
 import com.familyguard.child.R
@@ -107,10 +118,48 @@ class ParentActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Called from the dashboard page (Settings > "This is a child's phone?"). */
+    /**
+     * "Continue with Google": shows the phone's Google account picker and hands the resulting
+     * ID token to the dashboard page, which sends it to our server for verification.
+     */
+    private fun googleSignIn(clientId: String) {
+        lifecycleScope.launch {
+            val (token, code) = try {
+                val option = GetSignInWithGoogleOption.Builder(clientId).build()
+                val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                val credential = CredentialManager.create(this@ParentActivity).getCredential(this@ParentActivity, request).credential
+                if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    GoogleIdTokenCredential.createFrom(credential.data).idToken to null
+                } else {
+                    null to "GOOGLE_TOKEN_INVALID"
+                }
+            } catch (e: GetCredentialCancellationException) {
+                null to "CANCELLED"
+            } catch (e: NoCredentialException) {
+                null to "GOOGLE_UNAVAILABLE"
+            } catch (e: GetCredentialException) {
+                android.util.Log.w("FamilyGuard", "Google sign-in failed: ${e.type} ${e.message}")
+                null to "GOOGLE_TOKEN_INVALID"
+            }
+            // Only hand the token to FamilyGuard's own page.
+            if (!ParentLinks.isInternal(web.url ?: "", server)) return@launch
+            val t = if (token == null) "null" else JSONObject.quote(token)
+            val c = if (code == null) "null" else JSONObject.quote(code)
+            web.evaluateJavascript("window.fgGoogleResult && window.fgGoogleResult($t, $c)", null)
+        }
+    }
+
+    /** Called from the dashboard page. */
     inner class Bridge {
+        /** Settings > "This is a child's phone?" */
         @JavascriptInterface
         fun switchToChildMode() = runOnUiThread { this@ParentActivity.switchToChildMode() }
+
+        /** Sign-in page > "Continue with Google". The client ID comes from our server (/v1/auth/options). */
+        @JavascriptInterface
+        fun googleSignIn(clientId: String) = runOnUiThread {
+            if (clientId.endsWith(".apps.googleusercontent.com")) this@ParentActivity.googleSignIn(clientId)
+        }
     }
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()

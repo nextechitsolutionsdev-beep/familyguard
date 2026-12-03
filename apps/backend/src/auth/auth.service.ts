@@ -5,6 +5,7 @@ import { DUMMY_PASSWORD_HASH, hashPassword, randomToken, sha256, verifyPassword 
 import { AppError } from '../common/errors';
 import { AppConfig, CONFIG } from '../config/config';
 import { DatabaseService, Queryable } from '../database/database.service';
+import { GoogleIdentity } from './google.service';
 
 export interface TokenPair {
   accessToken: string;
@@ -27,20 +28,58 @@ export class AuthService {
   /** Creates the parent account and their family (they become its owner). */
   async register(input: { email: string; password: string; displayName: string; locale: 'ar' | 'en' }) {
     const passwordHash = await hashPassword(input.password);
-    const result = await this.db.tx(async (q) => {
+    return this.db.tx(async (q) => {
       const existing = await q.query('SELECT 1 FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL', [input.email]);
       if (existing.rows.length) throw new AppError(409, 'EMAIL_TAKEN', 'An account with this email already exists');
-      const { rows } = await q.query(
-        'INSERT INTO users (email, password_hash, display_name, locale) VALUES ($1,$2,$3,$4) RETURNING id',
-        [input.email.trim(), passwordHash, input.displayName.trim(), input.locale],
-      );
-      const userId: string = rows[0].id;
-      const fam = await q.query('INSERT INTO families (name, created_by) VALUES ($1,$2) RETURNING id', [input.displayName.trim(), userId]);
-      await q.query("INSERT INTO family_members (family_id, user_id, role) VALUES ($1,$2,'owner')", [fam.rows[0].id, userId]);
-      await this.audit.log({ familyId: fam.rows[0].id, actorType: 'user', actorId: userId, action: 'user.register' }, q);
+      const userId = await this.createParent(q, { email: input.email, passwordHash, googleSub: null, displayName: input.displayName, locale: input.locale });
       return { userId, tokens: await this.issueTokens(userId, q) };
     });
-    return result;
+  }
+
+  /**
+   * Signs a parent in with a verified Google identity, creating the account on first use.
+   * If a password account already uses the same email, it is linked to Google and its password is
+   * removed and its sessions revoked: email addresses are not verified at registration, so whoever
+   * typed that password may not own the mailbox (account pre-hijacking).
+   */
+  async signInWithGoogle(google: GoogleIdentity, locale: 'ar' | 'en') {
+    return this.db.tx(async (q) => {
+      const bySub = await q.query('SELECT id FROM users WHERE google_sub = $1 AND deleted_at IS NULL', [google.sub]);
+      if (bySub.rows.length) {
+        const userId: string = bySub.rows[0].id;
+        return { userId, created: false, tokens: await this.issueTokens(userId, q) };
+      }
+      const byEmail = await q.query(
+        'SELECT id, google_sub FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL FOR UPDATE',
+        [google.email],
+      );
+      if (byEmail.rows.length) {
+        if (byEmail.rows[0].google_sub) throw new AppError(409, 'EMAIL_TAKEN', 'This email belongs to another Google account');
+        const userId: string = byEmail.rows[0].id;
+        await q.query('UPDATE users SET google_sub = $2, password_hash = NULL WHERE id = $1', [userId, google.sub]);
+        await q.query('UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+        await this.audit.log({ actorType: 'user', actorId: userId, action: 'user.google_linked', familyId: null }, q);
+        return { userId, created: false, tokens: await this.issueTokens(userId, q) };
+      }
+      const userId = await this.createParent(q, { email: google.email, passwordHash: null, googleSub: google.sub, displayName: google.name, locale });
+      return { userId, created: true, tokens: await this.issueTokens(userId, q) };
+    });
+  }
+
+  /** Creates the user and their family (they become its owner). */
+  private async createParent(
+    q: Queryable,
+    u: { email: string; passwordHash: string | null; googleSub: string | null; displayName: string; locale: 'ar' | 'en' },
+  ): Promise<string> {
+    const { rows } = await q.query(
+      'INSERT INTO users (email, password_hash, google_sub, display_name, locale) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+      [u.email.trim(), u.passwordHash, u.googleSub, u.displayName.trim(), u.locale],
+    );
+    const userId: string = rows[0].id;
+    const fam = await q.query('INSERT INTO families (name, created_by) VALUES ($1,$2) RETURNING id', [u.displayName.trim(), userId]);
+    await q.query("INSERT INTO family_members (family_id, user_id, role) VALUES ($1,$2,'owner')", [fam.rows[0].id, userId]);
+    await this.audit.log({ familyId: fam.rows[0].id, actorType: 'user', actorId: userId, action: 'user.register' }, q);
+    return userId;
   }
 
   async login(email: string, password: string) {

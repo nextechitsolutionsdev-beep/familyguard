@@ -33,6 +33,10 @@ const schema = z.object({
   DISABLE_JOBS: bool,
   /** Comma-separated list of extra origins allowed to call the API (CORS). */
   CORS_ORIGINS: z.string().default(''),
+  /** Google OAuth "Web application" client ID. When set, parents can sign in with Google. */
+  GOOGLE_CLIENT_ID: z.string().trim().optional(),
+  /** Where Google's signing keys are published (overridden only in tests). */
+  GOOGLE_JWKS_URL: z.string().url().default('https://www.googleapis.com/oauth2/v3/certs'),
   /** Set to true when running behind a reverse proxy (nginx/caddy) in production. */
   TRUST_PROXY: bool,
 });

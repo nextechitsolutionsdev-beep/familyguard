@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { GoogleService } from './auth/google.service';
 import { ParentAuthGuard } from './auth/parent-auth.guard';
 import { ChildrenController } from './children/children.controller';
 import { AuditService } from './common/audit.service';
@@ -49,6 +50,7 @@ export class AppModule {
         AuditService,
         AccessService,
         AuthService,
+        GoogleService,
         ParentAuthGuard,
         DeviceAuthGuard,
         PolicyService,

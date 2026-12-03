@@ -26,7 +26,8 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'no-referrer');
+    // Google's sign-in button checks the page origin, so send the origin (never the full URL) to other sites.
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
 

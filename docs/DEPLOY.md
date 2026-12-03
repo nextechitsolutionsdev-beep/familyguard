@@ -29,6 +29,7 @@ Dokploy → same Project → **Create Service → Application**
   DATABASE_URL=<internal connection URL from step 1>
   JWT_SECRET=<64 random characters; generate e.g. with: openssl rand -hex 32>
   PUBLIC_URL=https://guard.example.com
+  GOOGLE_CLIENT_ID=<optional: Google OAuth "Web application" client ID; enables "Continue with Google">
   DEVICE_OFFLINE_MINUTES=30
   DEVICE_LONG_OFFLINE_HOURS=24
   ```
@@ -51,3 +52,12 @@ Push to `main` → Dokploy redeploys (enable "Auto Deploy" or press Deploy). Mig
 - [ ] HTTPS only (Traefik redirect HTTP→HTTPS on the domain).
 - [ ] Release Android build uses HTTPS only (`cleartext=false` in the release build type). Debug/test APKs still allow HTTP for the local Wi-Fi setup.
 - [ ] Later: rate limiting moved to Redis if running more than one replica (the current limiter is in-memory).
+
+## Google sign-in (parents)
+
+1. Google Cloud console → a project → **Google Auth Platform**: app name FamilyGuard, External audience, support email.
+2. **Clients → Create client → Web application**. Authorized JavaScript origins: `https://guard.nextechitsolutions.com` (add `http://localhost:8080` and `http://localhost` for local tests). No redirect URIs needed.
+3. **Clients → Create client → Android**. Package `com.familyguard.child`, SHA-1 of the signing key. Team test key: `03:0D:16:E6:C7:44:0E:11:6B:CD:00:FB:A0:53:E4:FB:29:AE:6B:F9`. A Play release key needs its own Android client.
+4. Put the **Web** client ID (not the Android one) in Dokploy → Environment as `GOOGLE_CLIENT_ID`, then Deploy. The app asks the server for it at runtime: no rebuild needed.
+
+The client ID is public (it is sent to browsers); there is no client secret in this flow. While the consent screen is in "Testing", only listed test users can sign in. Publish it for everyone.

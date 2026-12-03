@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth';
+import GoogleButton from '../components/GoogleButton';
 import LanguageSwitch from '../components/LanguageSwitch';
 import { errorText } from '../format';
 
@@ -33,6 +34,7 @@ export default function RegisterPage() {
           <img src="/icon.svg" alt="" width={56} height={56} />
           <h1>{t('auth.register')}</h1>
         </div>
+        <GoogleButton />
         <label>
           {t('auth.name')}
           <input required maxLength={80} value={form.displayName} onChange={set('displayName')} />
@@ -51,7 +53,7 @@ export default function RegisterPage() {
           {busy ? t('common.loading') : t('auth.createAccount')}
         </button>
         <p className="center muted">
-          {t('auth.haveAccount')} <Link to="/">{t('auth.signIn')}</Link>
+          {t('auth.haveAccount')} <Link to="/login">{t('auth.signIn')}</Link>
         </p>
         <LanguageSwitch />
       </form>

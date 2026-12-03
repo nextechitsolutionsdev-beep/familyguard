@@ -5,6 +5,7 @@ import { RateLimit } from '../common/rate-limit';
 import { AuthUser, CurrentUser } from '../common/request';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from './auth.service';
+import { GoogleService } from './google.service';
 import { ParentAuthGuard } from './parent-auth.guard';
 
 const registerSchema = z.object({
@@ -14,6 +15,7 @@ const registerSchema = z.object({
   locale: z.enum(['ar', 'en']).default('ar'),
 });
 const loginSchema = z.object({ email: z.string().trim().max(254), password: z.string().max(200) });
+const googleSchema = z.object({ credential: z.string().min(20).max(4096), locale: z.enum(['ar', 'en']).default('ar') });
 const refreshSchema = z.object({ refreshToken: z.string().min(10).max(200) });
 const updateMeSchema = z.object({
   displayName: z.string().trim().min(1).max(80).optional(),
@@ -25,7 +27,25 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly db: DatabaseService,
+    private readonly google: GoogleService,
   ) {}
+
+  /** Public: which sign-in methods this server offers (the Google client ID is not a secret). */
+  @Get('auth/options')
+  options() {
+    const clientId = this.google.clientId;
+    return { google: clientId ? { clientId } : null };
+  }
+
+  @Post('auth/google')
+  @HttpCode(200)
+  @RateLimit(20, 60)
+  async googleSignIn(@Body() body: unknown) {
+    const { credential, locale } = parse(googleSchema, body);
+    const identity = await this.google.verify(credential);
+    const { tokens, created } = await this.auth.signInWithGoogle(identity, locale);
+    return { ...tokens, created };
+  }
 
   @Post('auth/register')
   @RateLimit(10, 60)

@@ -31,7 +31,7 @@ release/            built APK, served by the API at /download/FamilyGuard-Child.
 | Android ↔ live server contract test | start a server, then `scripts\test-device-contract.ps1 -Base http://localhost:8080` |
 | Test a server without touching the owner's | `cd apps\backend; $env:PORT=8090; node dist\main.js` (same DB) |
 
-Current test counts: backend 56, Android JVM 28 (incl. the live contract test), dashboard 3. Keep them green and add tests with every feature.
+Current test counts: backend 60, Android JVM 28 (incl. the live contract test), dashboard 3. Keep them green and add tests with every feature.
 
 ## Gotchas (each of these cost time before)
 - **Paths with spaces** (`Desktop\next web\...`) break `sdkmanager.bat` and are risky for PostgreSQL, which is why the tools are in `C:\FamilyGuardTools`. Pass SDK package names through `--package_file`: cmd.exe splits `platforms;android-35` at the semicolon.
@@ -44,4 +44,5 @@ Current test counts: backend 56, Android JVM 28 (incl. the live contract test), 
 - **Tenant isolation**: every parent route goes through `AccessService.assert*Access`; another family's resources return **404**. Add e2e tests for every new parent route (see the "tenant isolation" tests).
 - **Policy changes**: any change affecting the phone must call `PolicyService.bumpVersion` in the same transaction. The phone polls `/device/v1/policy` with an ETag every 20 s.
 - **i18n**: the dashboard shows API error **codes** translated in `errors.*`. New backend error codes need AR + EN strings.
+- **Google sign-in**: the server verifies Google ID tokens itself (`auth/google.service.ts`, JWKS). In the Android app it is native (Credential Manager via the `FamilyGuardApp.googleSignIn` bridge), because Google blocks its sign-in page inside WebViews. A Google sign-in with the email of an existing password account links it and **removes the password** (anti pre-hijacking).
 - **The owner may have a server running on :8080** (their START window). Don't kill it silently. Use port 8090 for your own tests.

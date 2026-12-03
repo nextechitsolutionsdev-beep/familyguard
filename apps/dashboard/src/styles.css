@@ -304,3 +304,17 @@ label.inline input { width: 110px; }
 .domain-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; background: var(--bg); border-radius: 12px; font-weight: 600; overflow-wrap: anywhere; }
 
 .device-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Sign-in: Google button, "or" divider, parent/child choice */
+.google-signin { display: grid; gap: 12px; }
+.google-web { display: flex; justify-content: center; min-height: 44px; }
+.google-native { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #fff; min-height: 50px; }
+.or-divider { display: flex; align-items: center; gap: 12px; color: var(--muted, #64748b); font-size: 0.95rem; }
+.or-divider::before, .or-divider::after { content: ''; flex: 1; border-top: 1px solid #dbe2ea; }
+.role-card { display: flex; align-items: center; gap: 16px; width: 100%; text-align: start; padding: 18px; border: 2px solid #dbe2ea; border-radius: 16px; background: #fff; cursor: pointer; font: inherit; color: inherit; }
+.role-card:hover, .role-card:focus-visible { border-color: var(--primary); }
+.role-card strong { display: block; font-size: 1.15rem; }
+.role-card small { display: block; color: var(--muted, #64748b); margin-top: 4px; }
+.role-emoji { font-size: 2rem; }
+.steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 8px; }
+.small { font-size: 0.9rem; }

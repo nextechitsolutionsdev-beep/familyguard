@@ -17,7 +17,7 @@ android {
         // Every build gets a higher versionCode (minutes since 2026-01-01), so a new APK always installs
         // as an UPDATE over the previous one. Some phones (e.g. Samsung) refuse same-version reinstalls.
         versionCode = ((System.currentTimeMillis() / 60_000L) - 29_455_200L).toInt().coerceAtLeast(2)
-        versionName = "0.3.0"
+        versionName = "0.4.0"
         // Only ship our languages (drops ~80 unused library translations). Add new languages here.
         resourceConfigurations += listOf("en", "ar")
         // The FamilyGuard server this app talks to by default (parent mode + child pairing).
@@ -81,6 +81,10 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Google code scanner: scans QR codes WITHOUT the camera permission (Google Play services UI).
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // Google sign-in for parent mode (Credential Manager; Google blocks its web sign-in inside WebViews).
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     testImplementation("junit:junit:4.13.2")
 }

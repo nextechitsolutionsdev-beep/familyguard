@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth';
+import GoogleButton from '../components/GoogleButton';
 import LanguageSwitch from '../components/LanguageSwitch';
 import { errorText } from '../format';
 
@@ -34,6 +35,7 @@ export default function LoginPage() {
           <h1>{t('app.name')}</h1>
           <p className="muted">{t('app.tagline')}</p>
         </div>
+        <GoogleButton />
         <label>
           {t('auth.email')}
           <input type="email" dir="ltr" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -49,6 +51,11 @@ export default function LoginPage() {
         <p className="center muted">
           {t('auth.noAccount')} <Link to="/register">{t('auth.createAccount')}</Link>
         </p>
+        {!(window as any).FamilyGuardApp && (
+          <p className="center small">
+            <Link to="/welcome">{t('welcome.notParent')}</Link>
+          </p>
+        )}
         <LanguageSwitch />
       </form>
     </div>

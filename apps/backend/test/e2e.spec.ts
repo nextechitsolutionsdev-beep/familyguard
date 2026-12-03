@@ -4,6 +4,9 @@
  */
 import 'reflect-metadata';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { createServer, Server } from 'node:http';
+import { AddressInfo } from 'node:net';
+import { exportJWK, generateKeyPair, KeyLike, SignJWT } from 'jose';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { createApp } from '../src/bootstrap';
@@ -32,11 +35,33 @@ describeDb('FamilyGuard API (e2e)', () => {
   const authB = () => ({ Authorization: `Bearer ${tokenB}` });
   const dev = () => ({ Authorization: `Device ${deviceToken}` });
 
+  // A fake "Google": our own RSA key, published as a JWKS on a local port.
+  const GOOGLE_CLIENT = 'test-client.apps.googleusercontent.com';
+  let googleKey: KeyLike;
+  let jwksServer: Server;
+  const googleToken = async (claims: Record<string, unknown>, opts: { aud?: string; key?: KeyLike } = {}) =>
+    new SignJWT({ email_verified: true, ...claims })
+      .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
+      .setIssuer('https://accounts.google.com')
+      .setAudience(opts.aud ?? GOOGLE_CLIENT)
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign(opts.key ?? googleKey);
+
   beforeAll(async () => {
+    const pair = await generateKeyPair('RS256');
+    googleKey = pair.privateKey;
+    const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+    jwksServer = createServer((_req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ keys: [jwk] }));
+    });
+    await new Promise<void>((r) => jwksServer.listen(0, '127.0.0.1', r));
+    const jwksUrl = `http://127.0.0.1:${(jwksServer.address() as AddressInfo).port}/certs`;
     pool = new Pool({ connectionString: DB });
     await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     const config = loadConfig(
-      { ...process.env, NODE_ENV: 'test', DATABASE_URL: DB!, JWT_SECRET: 'test-secret-that-is-long-enough-1234567890', DISABLE_JOBS: 'true', DEVICE_OFFLINE_MINUTES: '30' },
+      { ...process.env, NODE_ENV: 'test', DATABASE_URL: DB!, JWT_SECRET: 'test-secret-that-is-long-enough-1234567890', DISABLE_JOBS: 'true', DEVICE_OFFLINE_MINUTES: '30', GOOGLE_CLIENT_ID: GOOGLE_CLIENT, GOOGLE_JWKS_URL: jwksUrl },
       '/nonexistent/.env',
     );
     app = await createApp(config, { logger: false });
@@ -47,6 +72,7 @@ describeDb('FamilyGuard API (e2e)', () => {
   afterAll(async () => {
     await app?.close();
     await pool?.end();
+    jwksServer?.close();
   });
 
   it('health check reports the database', async () => {
@@ -98,6 +124,51 @@ describeDb('FamilyGuard API (e2e)', () => {
     it('rejects requests without a token', async () => {
       const res = await request(http).get('/v1/me').expect(401);
       expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+  });
+
+  describe('Google sign-in', () => {
+    it('tells the dashboard which Google client to use', async () => {
+      const res = await request(http).get('/v1/auth/options').expect(200);
+      expect(res.body).toEqual({ google: { clientId: GOOGLE_CLIENT } });
+    });
+
+    it('creates a parent with a family on first Google sign-in, then signs the same person in again', async () => {
+      const credential = await googleToken({ sub: 'g-111', email: 'mona@gmail.com', name: 'Mona' });
+      const first = await request(http).post('/v1/auth/google').send({ credential, locale: 'en' }).expect(200);
+      expect(first.body.created).toBe(true);
+      const me = await request(http).get('/v1/me').set({ Authorization: `Bearer ${first.body.accessToken}` }).expect(200);
+      expect(me.body).toMatchObject({ email: 'mona@gmail.com', displayName: 'Mona', locale: 'en' });
+      expect(me.body.families[0].role).toBe('owner');
+      const again = await request(http).post('/v1/auth/google').send({ credential: await googleToken({ sub: 'g-111', email: 'mona@gmail.com' }) }).expect(200);
+      expect(again.body.created).toBe(false);
+      const me2 = await request(http).get('/v1/me').set({ Authorization: `Bearer ${again.body.accessToken}` }).expect(200);
+      expect(me2.body.id).toBe(me.body.id);
+      // A Google-only account has no password to guess.
+      await request(http).post('/v1/auth/login').send({ email: 'mona@gmail.com', password: 'anything-at-all' }).expect(401);
+    });
+
+    it('rejects tokens for another app, from another signer, or without a verified email', async () => {
+      const other = await request(http).post('/v1/auth/google').send({ credential: await googleToken({ sub: 'g-2', email: 'x@gmail.com' }, { aud: 'someone-else' }) }).expect(401);
+      expect(other.body.error.code).toBe('GOOGLE_TOKEN_INVALID');
+      const forgedKey = (await generateKeyPair('RS256')).privateKey;
+      const forged = await request(http).post('/v1/auth/google').send({ credential: await googleToken({ sub: 'g-2', email: 'x@gmail.com' }, { key: forgedKey }) }).expect(401);
+      expect(forged.body.error.code).toBe('GOOGLE_TOKEN_INVALID');
+      const unverified = await request(http).post('/v1/auth/google').send({ credential: await googleToken({ sub: 'g-2', email: 'x@gmail.com', email_verified: false }) }).expect(401);
+      expect(unverified.body.error.code).toBe('GOOGLE_EMAIL_UNVERIFIED');
+    });
+
+    it('links an existing password account with the same email and cuts off the old password and sessions', async () => {
+      const reg = await request(http).post('/v1/auth/register').send({ email: 'Link.Me@gmail.com', password: 'Typed-By-Someone1', displayName: 'Old', locale: 'ar' }).expect(201);
+      const res = await request(http).post('/v1/auth/google').send({ credential: await googleToken({ sub: 'g-333', email: 'link.me@gmail.com', name: 'Real Owner' }) }).expect(200);
+      expect(res.body.created).toBe(false);
+      await request(http).post('/v1/auth/login').send({ email: 'link.me@gmail.com', password: 'Typed-By-Someone1' }).expect(401);
+      await request(http).post('/v1/auth/refresh').send({ refreshToken: reg.body.refreshToken }).expect(401);
+      const me = await request(http).get('/v1/me').set({ Authorization: `Bearer ${res.body.accessToken}` }).expect(200);
+      expect(me.body.email).toBe('Link.Me@gmail.com');
+      // A second, different Google account cannot take over the same email.
+      const clash = await request(http).post('/v1/auth/google').send({ credential: await googleToken({ sub: 'g-999', email: 'link.me@gmail.com' }) }).expect(409);
+      expect(clash.body.error.code).toBe('EMAIL_TAKEN');
     });
   });
 

@@ -9,6 +9,8 @@ import LoginPage from './pages/Login';
 import NotificationsPage from './pages/Notifications';
 import RegisterPage from './pages/Register';
 import SettingsPage from './pages/Settings';
+import GetAppPage from './pages/GetApp';
+import WelcomePage, { rememberedParent } from './pages/Welcome';
 
 export default function App() {
   const { me, loading } = useAuth();
@@ -16,10 +18,15 @@ export default function App() {
   if (loading) return <div className="center-screen">{t('common.loading')}</div>;
 
   if (!me) {
+    // The Android app already asked "parent or child" before opening the dashboard.
+    const inApp = !!(window as any).FamilyGuardApp;
     return (
       <Routes>
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="*" element={<LoginPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/welcome" element={<WelcomePage />} />
+        <Route path="/get-app" element={<GetAppPage />} />
+        <Route path="*" element={inApp || rememberedParent() ? <LoginPage /> : <WelcomePage />} />
       </Routes>
     );
   }
