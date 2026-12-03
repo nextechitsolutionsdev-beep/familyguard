@@ -4,6 +4,8 @@ Target: one Docker container (API + dashboard + APK download) behind Dokploy's T
 
 > Status: **deployed 2026-12-03 at https://guard.nextechitsolutions.com** (Dokploy, behind Cloudflare proxy). Verified from the dev PC over the internet: health/DB ok, dashboard served, APK download intact (sha256 match), live Android contract test passed against production (it created a throwaway `contract-…@familyguard.test` parent).
 >
+> Auto-deploy: Dokploy **Autodeploy** is on and a GitHub webhook (repo Settings → Webhooks, push event, `application/json`) points at the Dokploy webhook URL. Every push to `main` rebuilds and redeploys. The webhook URL is a secret: never commit it.
+>
 > Known follow-up: behind Cloudflare, `TRUST_PROXY=true` (1 hop) makes `req.ip` the Cloudflare edge IP, so the in-memory rate limit is shared per edge. Trust 2 hops (Cloudflare + Traefik) or read `CF-Connecting-IP` with Cloudflare IP allow-listing.
 
 ## 0. Prerequisites
