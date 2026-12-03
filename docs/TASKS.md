@@ -60,6 +60,14 @@ A feature is only "working" after it passes on a real phone (owner rule).
 - [x] Team package: SETUP-New-PC.bat (official tool downloads + checksums), PACKAGE-For-Team.bat, CLAUDE.md, HANDOVER.md, shared test signing key; verified by building and testing from a fresh unzip
 - [x] Tests: backend 56/56, Android 28/28 (incl. live contract), dashboard 3/3
 
+## Iteration 5 (2026-12-03) — production deployment
+- [x] Dockerfile + Dokploy deploy; https://guard.nextechitsolutions.com live (Cloudflare proxy), migrations 001-005 applied
+- [x] Production verified: health, dashboard, APK download, live contract test
+- [ ] Owner: create parent account on production, pair the phone over mobile data (not home Wi-Fi)
+- [ ] Rate limiter client IP behind Cloudflare (trust 2 hops / CF-Connecting-IP)
+- [ ] Database backups configured in Dokploy (needs S3-compatible destination)
+- [ ] Google sign-in (parent) + child linking by child's Gmail + parent/child role in one app (owner's requested design)
+
 ## Next (after owner's phone test results)
 - [ ] Fix issues found in `docs/guides/TESTING-AR.md` run
 - [ ] Phase 3: schedules (study/sleep), modes, website/DNS filtering + safe search, child "ask for more time", offline unlock code, co-guardians

@@ -2,7 +2,9 @@
 
 Target: one Docker container (API + dashboard + APK download) behind Dokploy's Traefik (automatic Let's Encrypt HTTPS), plus a Dokploy-managed PostgreSQL.
 
-> Status: `Dockerfile` written 2026-12-02, **not built yet** (no Docker on the dev PC). The first Dokploy build is the test. Fix and record anything it reports here.
+> Status: **deployed 2026-12-03 at https://guard.nextechitsolutions.com** (Dokploy, behind Cloudflare proxy). Verified from the dev PC over the internet: health/DB ok, dashboard served, APK download intact (sha256 match), live Android contract test passed against production (it created a throwaway `contract-…@familyguard.test` parent).
+>
+> Known follow-up: behind Cloudflare, `TRUST_PROXY=true` (1 hop) makes `req.ip` the Cloudflare edge IP, so the in-memory rate limit is shared per edge. Trust 2 hops (Cloudflare + Traefik) or read `CF-Connecting-IP` with Cloudflare IP allow-listing.
 
 ## 0. Prerequisites
 - A DNS **A record** for the chosen (sub)domain → the VPS public IP, e.g. `guard.example.com`. Check it with `nslookup guard.example.com`.
