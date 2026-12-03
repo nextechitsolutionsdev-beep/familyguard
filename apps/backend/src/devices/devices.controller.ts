@@ -8,8 +8,12 @@ import { AuthUser, CurrentUser } from '../common/request';
 import { DatabaseService } from '../database/database.service';
 import { guessOfflineReason } from '../notifications/notifications.service';
 
-/** A device counts as "online" if it contacted us within this window (heartbeat is every 60 s). */
-export const ONLINE_WINDOW_SECONDS = 180;
+/**
+ * A device counts as "online" if it contacted us within this window. Every authenticated device call
+ * refreshes last_seen_at, and the phone polls its policy every 20 s, so 50 s = two missed polls plus
+ * slack: the dashboard shows "offline" within about a minute after the child turns the internet off.
+ */
+export const ONLINE_WINDOW_SECONDS = 50;
 export const PAIRING_CODE_TTL_MINUTES = 15;
 
 @Controller('v1')
