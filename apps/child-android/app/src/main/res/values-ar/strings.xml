@@ -88,4 +88,17 @@
     <string name="uninstall_body">ولي أمرك طلب إلغاء تثبيت FamilyGuard من الموبايل ده. كل القواعد اتوقفت خلاص. دوس على الزرار اللي تحت، وبعدين دوس موافق.</string>
     <string name="uninstall_button">إلغاء تثبيت FamilyGuard</string>
     <string name="uninstall_notif">دوس هنا عشان تكمّل إلغاء تثبيت FamilyGuard</string>
+    <string name="role_title">مين هيستخدم الموبايل ده؟</string>
+    <string name="role_parent">أنا ولي أمر</string>
+    <string name="role_parent_desc">أتابع وأتحكم في موبايلات أولادي من أي مكان.</string>
+    <string name="role_child">ده موبايل طفل</string>
+    <string name="role_child_desc">أحمي الموبايل ده بالقواعد اللي ولي الأمر بيحطها.</string>
+    <string name="role_hint">تقدر تغيّر ده بعدين.</string>
+    <string name="role_back">مش موبايل طفل؟ ارجع</string>
+    <string name="role_switch_link">ده موبايل طفل؟ غيّر</string>
+    <string name="role_switch_confirm">تحوّل الموبايل ده لوضع الطفل؟ تقدر برضه تفتح لوحة التحكم من أي متصفح.</string>
+    <string name="role_switch_yes">حوّل</string>
+    <string name="role_switch_no">إلغاء</string>
+    <string name="parent_offline">مش قادرين نوصل لـ FamilyGuard. اتأكد إن النت شغال.</string>
+    <string name="parent_retry">حاول تاني</string>
 </resources>

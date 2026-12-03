@@ -57,6 +57,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Parent mode: the parent dashboard inside the app (no monitoring of this phone). -->
+        <activity
+            android:name=".ui.ParentActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Continuous enforcement loop; visible persistent notification (transparency). -->
         <service
             android:name=".service.EnforcementService"

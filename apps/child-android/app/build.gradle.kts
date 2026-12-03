@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -17,9 +17,11 @@ android {
         // Every build gets a higher versionCode (minutes since 2026-01-01), so a new APK always installs
         // as an UPDATE over the previous one. Some phones (e.g. Samsung) refuse same-version reinstalls.
         versionCode = ((System.currentTimeMillis() / 60_000L) - 29_455_200L).toInt().coerceAtLeast(2)
-        versionName = "0.2.0"
+        versionName = "0.3.0"
         // Only ship our languages (drops ~80 unused library translations). Add new languages here.
         resourceConfigurations += listOf("en", "ar")
+        // The FamilyGuard server this app talks to by default (parent mode + child pairing).
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://guard.nextechitsolutions.com\"")
     }
 
     signingConfigs {
@@ -54,7 +56,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     androidResources { generateLocaleConfig = true }
     testOptions { unitTests.isReturnDefaultValues = true }
 }

@@ -39,6 +39,15 @@ export default function SettingsPage() {
         <LanguageSwitch />
         <p className="muted">{t('settings.languageHint')}</p>
       </section>
+      {(window as any).FamilyGuardApp && (
+        <section className="card">
+          <h2>📱 {t('settings.appMode')}</h2>
+          <p className="muted">{t('settings.appModeHint')}</p>
+          <button className="btn" onClick={() => (window as any).FamilyGuardApp.switchToChildMode()}>
+            {t('settings.switchToChild')}
+          </button>
+        </section>
+      )}
       <section className="card">
         <h2>{t('settings.profile')}</h2>
         <p className="big-text">{me?.displayName}</p>

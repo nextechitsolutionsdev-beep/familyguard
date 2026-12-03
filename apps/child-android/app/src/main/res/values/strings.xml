@@ -95,4 +95,17 @@ Server: %1$s</string>
     <string name="uninstall_body">Your parent asked to remove FamilyGuard from this phone. All rules are already off. Tap the button below, then tap OK.</string>
     <string name="uninstall_button">Uninstall FamilyGuard</string>
     <string name="uninstall_notif">Tap to finish removing FamilyGuard</string>
+    <string name="role_title">Who will use this phone?</string>
+    <string name="role_parent">I\'m a parent</string>
+    <string name="role_parent_desc">Control and follow my children\'s phones from anywhere.</string>
+    <string name="role_child">This is a child\'s phone</string>
+    <string name="role_child_desc">Protect this phone with the rules a parent sets.</string>
+    <string name="role_hint">You can change this later.</string>
+    <string name="role_back">Not a child\'s phone? Go back</string>
+    <string name="role_switch_link">Is this a child\'s phone? Switch</string>
+    <string name="role_switch_confirm">Switch this phone to child mode? You can still use the parent dashboard from any browser.</string>
+    <string name="role_switch_yes">Switch</string>
+    <string name="role_switch_no">Cancel</string>
+    <string name="parent_offline">Can\'t reach FamilyGuard. Check that the internet is on.</string>
+    <string name="parent_retry">Try again</string>
 </resources>

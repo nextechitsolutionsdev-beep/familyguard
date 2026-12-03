@@ -113,6 +113,12 @@ class MainActivity : AppCompatActivity() {
         if (!prefs.languageChosen && androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().isEmpty) Localized.apply(prefs.language)
         super.onCreate(savedInstanceState)
         readLink(intent)
+        // A parent's phone goes straight to the dashboard (unless a pairing link opened the app).
+        if (prefs.role == "parent" && !prefs.isEnrolled && !prefs.uninstallRequested && incomingLink.value == null) {
+            startActivity(Intent(this, ParentActivity::class.java))
+            finish()
+            return
+        }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Primary, background = Bg)) {
                 Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) { App(prefs, incomingLink) }
@@ -135,7 +141,7 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-private enum class Screen { Uninstall, Pair, Permissions, Status }
+private enum class Screen { Uninstall, Role, Pair, Permissions, Status }
 
 /** Lets the child continue to the status screen even if optional items are off. */
 private var permissionsSkipped = false
@@ -150,6 +156,7 @@ private fun App(prefs: Prefs, incomingLink: MutableState<PairingInfo?>) {
     @Suppress("UNUSED_EXPRESSION") tick
     val screen = when {
         prefs.uninstallRequested -> Screen.Uninstall
+        !prefs.isEnrolled && prefs.role == null && incomingLink.value == null -> Screen.Role
         !prefs.isEnrolled -> Screen.Pair
         !Permissions.essentialGranted(ctx) && !permissionsSkipped -> Screen.Permissions
         else -> Screen.Status
@@ -157,6 +164,7 @@ private fun App(prefs: Prefs, incomingLink: MutableState<PairingInfo?>) {
     val next: () -> Unit = { tick++ }
     when (screen) {
         Screen.Uninstall -> UninstallScreen()
+        Screen.Role -> RoleScreen(prefs, next)
         Screen.Pair -> PairScreen(prefs, incomingLink, next)
         Screen.Permissions -> PermissionsScreen(onDone = { permissionsSkipped = true; next() })
         Screen.Status -> StatusScreen(prefs, onFixPermissions = { permissionsSkipped = false; next() }, onChanged = next)
@@ -246,7 +254,7 @@ private fun PairScreen(prefs: Prefs, incomingLink: MutableState<PairingInfo?>, o
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var manual by remember { mutableStateOf(false) }
-    var server by remember { mutableStateOf(prefs.serverUrl ?: "http://") }
+    var server by remember { mutableStateOf(prefs.serverUrl ?: com.familyguard.child.BuildConfig.DEFAULT_SERVER_URL) }
     var code by remember { mutableStateOf("") }
     val invalidQr = stringResource(R.string.scan_invalid)
     val unavailable = stringResource(R.string.scan_unavailable)
@@ -330,6 +338,49 @@ private fun PairScreen(prefs: Prefs, incomingLink: MutableState<PairingInfo?>, o
             }
         }
         SoftCard(Color(0xFFEAF2FB)) { Text(stringResource(R.string.transparency_short), fontSize = 15.sp, color = TextMuted, lineHeight = 22.sp) }
+        TextButton({ prefs.role = null; onDone() }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.role_back), fontSize = 15.sp, color = TextMuted)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- first screen: parent or child?
+
+@Composable
+private fun RoleScreen(prefs: Prefs, onChild: () -> Unit) {
+    val ctx = LocalContext.current
+    Page {
+        LanguageRow(prefs)
+        Text("🛡️", fontSize = 60.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        Title(stringResource(R.string.role_title))
+        RoleCard("👨‍👩‍👧", stringResource(R.string.role_parent), stringResource(R.string.role_parent_desc)) {
+            prefs.role = "parent"
+            ctx.startActivity(Intent(ctx, ParentActivity::class.java))
+            (ctx as? android.app.Activity)?.finish()
+        }
+        RoleCard("🧒", stringResource(R.string.role_child), stringResource(R.string.role_child_desc)) {
+            prefs.role = "child"
+            onChild()
+        }
+        Text(stringResource(R.string.role_hint), fontSize = 14.sp, color = TextMuted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun RoleCard(icon: String, title: String, desc: String, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, fontSize = 44.sp, modifier = Modifier.padding(end = 16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = TextMain)
+                Text(desc, fontSize = 15.sp, color = TextMuted, lineHeight = 21.sp)
+            }
+        }
     }
 }
 

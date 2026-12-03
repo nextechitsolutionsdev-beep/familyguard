@@ -2,8 +2,8 @@ node_modules/
 dist/
 build/
 .gradle/
-tools/
-data/
+/tools/
+/data/
 *.apk
 # The ready-to-install child app is shipped with the server image (Dockerfile copies release/).
 !release/FamilyGuard-Child.apk

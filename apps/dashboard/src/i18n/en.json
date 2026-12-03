@@ -228,7 +228,10 @@
       "normal": "Normal",
       "large": "Large",
       "xlarge": "Extra large"
-    }
+    },
+    "appMode": "This phone's mode",
+    "appModeHint": "This phone is in parent mode. If it's a child's phone, switch it to child mode.",
+    "switchToChild": "Child's phone? Switch to child mode"
   },
   "errors": {
     "NETWORK": "Can't reach the server. Make sure it is running.",
