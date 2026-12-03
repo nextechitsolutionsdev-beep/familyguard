@@ -416,6 +416,53 @@ describeDb('FamilyGuard API (e2e)', () => {
     });
   });
 
+  describe('linking a phone with the child Google account', () => {
+    let kidId = '';
+    const devInfo = { device: { model: 'Pixel', manufacturer: 'Google', sdkInt: 35, appVersion: '0.5.0' }, capabilities: ['app_block'] };
+
+    it('the parent saves the child Gmail (normalized); another family cannot reuse it', async () => {
+      const res = await request(http)
+        .post(`/v1/families/${familyA}/children`)
+        .set(authA())
+        .send({ name: 'Omar', googleEmail: ' Omar.Kid@Gmail.com ', consent: { accepted: true, version: '2026-11-v1' } })
+        .expect(201);
+      expect(res.body.googleEmail).toBe('omar.kid@gmail.com');
+      kidId = res.body.id;
+      const meB = await request(http).get('/v1/me').set(authB()).expect(200);
+      const clash = await request(http)
+        .post(`/v1/families/${meB.body.families[0].id}/children`)
+        .set(authB())
+        .send({ name: 'X', googleEmail: 'omar.kid@gmail.com', consent: { accepted: true, version: '2026-11-v1' } })
+        .expect(409);
+      expect(clash.body.error.code).toBe('CHILD_EMAIL_TAKEN');
+    });
+
+    it('the child signs in with that Google account and the phone is linked to the right child', async () => {
+      const credential = await googleToken({ sub: 'kid-1', email: 'omar.kid@gmail.com' });
+      const res = await request(http).post('/device/v1/enroll/google').send({ credential, ...devInfo }).expect(201);
+      expect(res.body.child).toEqual({ id: kidId, name: 'Omar' });
+      await request(http).get('/device/v1/policy').set({ Authorization: `Device ${res.body.deviceToken}` }).expect(200);
+      const devices = await request(http).get(`/v1/children/${kidId}/devices`).set(authA()).expect(200);
+      expect(devices.body).toHaveLength(1);
+    });
+
+    it('an unknown or forged Google account links nothing', async () => {
+      const unknown = await request(http).post('/device/v1/enroll/google').send({ credential: await googleToken({ sub: 'x', email: 'stranger@gmail.com' }), ...devInfo }).expect(404);
+      expect(unknown.body.error.code).toBe('CHILD_EMAIL_NOT_FOUND');
+      const forged = await request(http)
+        .post('/device/v1/enroll/google')
+        .send({ credential: await googleToken({ sub: 'kid-1', email: 'omar.kid@gmail.com' }, { key: (await generateKeyPair('RS256')).privateKey }), ...devInfo })
+        .expect(401);
+      expect(forged.body.error.code).toBe('GOOGLE_TOKEN_INVALID');
+    });
+
+    it('after the parent removes the Gmail (or the child), it no longer links', async () => {
+      await request(http).patch(`/v1/children/${kidId}`).set(authA()).send({ googleEmail: null }).expect(200);
+      await request(http).post('/device/v1/enroll/google').send({ credential: await googleToken({ sub: 'kid-1', email: 'omar.kid@gmail.com' }), ...devInfo }).expect(404);
+      await request(http).delete(`/v1/children/${kidId}`).set(authA()).expect(204);
+    });
+  });
+
   describe('parent controls change the device policy', () => {
     let version = 0;
 

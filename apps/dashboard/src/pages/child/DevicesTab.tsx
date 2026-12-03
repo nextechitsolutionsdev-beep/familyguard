@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { api, Device } from '../../api';
+import ChildGoogleCard from '../../components/ChildGoogleCard';
 import QrCode from '../../components/QrCode';
 import { useUi } from '../../components/ui';
 import { errorText, formatRelative, formatTime } from '../../format';
@@ -93,6 +94,7 @@ export default function DevicesTab({ child, devices, refresh }: ChildCtx) {
 
   return (
     <div className="stack">
+      <ChildGoogleCard key={child.googleEmail ?? ''} child={child} onSaved={refresh} />
       {pairing ? (
         <section className="card pairing">
           <h2>{t('devices.pairTitle')}</h2>

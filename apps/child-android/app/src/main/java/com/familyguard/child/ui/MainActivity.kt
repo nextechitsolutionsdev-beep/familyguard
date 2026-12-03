@@ -70,6 +70,7 @@ import com.familyguard.child.data.ApiClient
 import com.familyguard.child.data.ApiException
 import com.familyguard.child.data.DeviceInfo
 import com.familyguard.child.data.EnrollRequest
+import com.familyguard.child.data.GoogleEnrollRequest
 import com.familyguard.child.data.PairingInfo
 import com.familyguard.child.data.PairingLink
 import com.familyguard.child.data.Prefs
@@ -147,7 +148,6 @@ private enum class Screen { Uninstall, Role, Pair, Permissions, Status }
 private var permissionsSkipped = false
 
 /** The scanner opens by itself only once per app launch. */
-private var autoScanDone = false
 
 @Composable
 private fun App(prefs: Prefs, incomingLink: MutableState<PairingInfo?>) {
@@ -221,27 +221,54 @@ private fun LanguageRow(prefs: Prefs) {
 
 // ---------------------------------------------------------------- pairing (first screen)
 
-private suspend fun enroll(ctx: Context, prefs: Prefs, server: String, code: String): String? {
+private suspend fun enroll(ctx: Context, prefs: Prefs, server: String, code: String): String? =
+    enrollWith(ctx, prefs, server) { api, url, mode, device ->
+        api.enroll(url, EnrollRequest(pairingCode = code, mode = mode, device = device, capabilities = DeviceHealth.CAPABILITIES))
+    }
+
+/** Links this phone by the child signing in with their own Google account. Returns an error text, or null. */
+private suspend fun enrollWithGoogle(activity: android.app.Activity, prefs: Prefs, server: String): String? {
+    val options = try {
+        withContext(Dispatchers.IO) { ApiClient(prefs).authOptions(server) }
+    } catch (e: Exception) {
+        return if (ApiClient.isNetworkError(e)) activity.getString(R.string.err_network) else activity.getString(R.string.err_generic, e.javaClass.simpleName)
+    }
+    val clientId = options.google?.clientId ?: return activity.getString(R.string.google_not_ready)
+    val picked = pickGoogleAccount(activity, clientId)
+    val token = picked.idToken ?: return when (picked.code) {
+        "CANCELLED" -> ""
+        "GOOGLE_UNAVAILABLE" -> activity.getString(R.string.google_no_account)
+        else -> activity.getString(R.string.google_failed)
+    }
+    return enrollWith(activity, prefs, server) { api, url, mode, device ->
+        api.enrollWithGoogle(url, GoogleEnrollRequest(credential = token, mode = mode, device = device, capabilities = DeviceHealth.CAPABILITIES))
+    }
+}
+
+private suspend fun enrollWith(
+    ctx: Context,
+    prefs: Prefs,
+    server: String,
+    call: (ApiClient, String, String, DeviceInfo) -> com.familyguard.child.data.EnrollResponse,
+): String? {
     return try {
         val url = ApiClient.normalize(server)
-        val res = withContext(Dispatchers.IO) {
-            ApiClient(prefs).enroll(
-                url,
-                EnrollRequest(
-                    pairingCode = code,
-                    mode = if (OwnerEnforcer(ctx).isActive) "protected" else "standard",
-                    device = DeviceInfo(Build.MODEL, Build.MANUFACTURER, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, BuildConfigInfo.versionName(ctx)),
-                    capabilities = DeviceHealth.CAPABILITIES,
-                ),
-            )
-        }
+        val mode = if (OwnerEnforcer(ctx).isActive) "protected" else "standard"
+        val device = DeviceInfo(Build.MODEL, Build.MANUFACTURER, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, BuildConfigInfo.versionName(ctx))
+        val res = withContext(Dispatchers.IO) { call(ApiClient(prefs), url, mode, device) }
         prefs.saveEnrollment(url, res.deviceToken, res.child.name)
         prefs.wasUnlinked = false
         DeviceHealth.noteBootIfNew(prefs)
         EnforcementService.start(ctx, syncNow = true)
         null
     } catch (e: ApiException) {
-        if (e.code == "INVALID_PAIRING_CODE") ctx.getString(R.string.err_code) else ctx.getString(R.string.err_generic, e.code)
+        when (e.code) {
+            "INVALID_PAIRING_CODE" -> ctx.getString(R.string.err_code)
+            "CHILD_EMAIL_NOT_FOUND" -> ctx.getString(R.string.google_child_not_found)
+            "GOOGLE_TOKEN_INVALID", "GOOGLE_EMAIL_UNVERIFIED" -> ctx.getString(R.string.google_failed)
+            "GOOGLE_NOT_CONFIGURED" -> ctx.getString(R.string.google_not_ready)
+            else -> ctx.getString(R.string.err_generic, e.code)
+        }
     } catch (e: Exception) {
         if (ApiClient.isNetworkError(e)) ctx.getString(R.string.err_network) else ctx.getString(R.string.err_generic, e.javaClass.simpleName)
     }
@@ -272,6 +299,17 @@ private fun PairScreen(prefs: Prefs, incomingLink: MutableState<PairingInfo?>, o
         }
     }
 
+    fun linkWithGoogle() {
+        val activity = ctx as? android.app.Activity ?: return
+        busy = true
+        error = null
+        scope.launch {
+            val err = enrollWithGoogle(activity, prefs, server)
+            busy = false
+            if (err == null) onDone() else if (err.isNotEmpty()) error = err
+        }
+    }
+
     fun scan() {
         error = null
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).enableAutoZoom().build()
@@ -286,15 +324,6 @@ private fun PairScreen(prefs: Prefs, incomingLink: MutableState<PairingInfo?>, o
                 error = unavailable
                 manual = true
             }
-    }
-
-    // First screen opens the scanner by itself (unless the app was opened from a pairing link).
-    LaunchedEffect(Unit) {
-        if (!autoScanDone && incomingLink.value == null) {
-            autoScanDone = true
-            delay(600)
-            scan()
-        }
     }
 
     Page {
@@ -316,7 +345,11 @@ private fun PairScreen(prefs: Prefs, incomingLink: MutableState<PairingInfo?>, o
         Title(stringResource(R.string.scan_title))
         Body(stringResource(R.string.scan_body), TextMain)
         error?.let { SoftCard(WarnSoft) { Body(it, Danger) } }
-        BigButton(if (busy) stringResource(R.string.connecting) else "📷  " + stringResource(R.string.scan_button), enabled = !busy) { scan() }
+        BigButton(if (busy) stringResource(R.string.connecting) else "G  " + stringResource(R.string.google_child_button), enabled = !busy) { linkWithGoogle() }
+        Text(stringResource(R.string.google_child_hint), fontSize = 14.sp, color = TextMuted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        OutlinedButton({ scan() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Text("📷  " + stringResource(R.string.scan_button), fontSize = 18.sp)
+        }
         TextButton({ manual = !manual }, modifier = Modifier.fillMaxWidth()) {
             Text((if (manual) "▾ " else "▸ ") + stringResource(R.string.scan_manual), fontSize = 17.sp)
         }

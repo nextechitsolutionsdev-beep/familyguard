@@ -65,7 +65,7 @@
     <string name="notif_active_body">دوس عشان تشوف قواعدك.</string>
 
     <string name="scan_title">ربط الموبايل ده</string>
-    <string name="scan_body">ولي أمرك يفتح لوحة تحكم FamilyGuard، ويدخل على صفحتك، ويدوس \"ربط موبايل جديد\". بعدها امسح المربع اللي هيظهر هناك.</string>
+    <string name="scan_body">ادخل بحساب Google اللي ولي أمرك ضافه ليك. أو: ولي أمرك يفتح صفحتك في لوحة التحكم ويدوس \"ربط موبايل جديد\"، وإنت تمسح الكود.</string>
     <string name="scan_button">امسح الكود</string>
     <string name="scan_manual">اكتب الكود بإيدك</string>
     <string name="scan_unavailable">ماسح الكاميرا مش متاح على الموبايل ده. اكتب الكود بإيدك.</string>
@@ -101,4 +101,10 @@
     <string name="role_switch_no">إلغاء</string>
     <string name="parent_offline">مش قادرين نوصل لـ FamilyGuard. اتأكد إن النت شغال.</string>
     <string name="parent_retry">حاول تاني</string>
+    <string name="google_child_button">الدخول بحساب Google</string>
+    <string name="google_child_hint">استخدم الـGmail اللي ولي أمرك ضافه في صفحتك.</string>
+    <string name="google_child_not_found">حساب Google ده مش مضاف لأي طفل. خلي ولي أمرك يكتب الـGmail بتاعك في صفحتك في لوحة التحكم، وجرّب تاني.</string>
+    <string name="google_no_account">مفيش حساب Google على الموبايل ده. ضيف حساب من الإعدادات ← الحسابات، أو امسح الكود.</string>
+    <string name="google_failed">الدخول بـ Google ما نجحش. حاول تاني.</string>
+    <string name="google_not_ready">الدخول بـ Google مش متاح دلوقتي. امسح الكود.</string>
 </resources>

@@ -18,6 +18,9 @@ class ApiException(val status: Int, val code: String) : Exception("$status $code
 
 @Serializable data class DeviceInfo(val model: String, val manufacturer: String, val osVersion: String, val sdkInt: Int, val appVersion: String)
 @Serializable data class EnrollRequest(val pairingCode: String, val mode: String, val device: DeviceInfo, val capabilities: List<String>)
+@Serializable data class GoogleEnrollRequest(val credential: String, val mode: String, val device: DeviceInfo, val capabilities: List<String>)
+@Serializable data class GoogleClient(val clientId: String)
+@Serializable data class AuthOptions(val google: GoogleClient? = null)
 @Serializable data class EnrolledChild(val id: String, val name: String)
 @Serializable data class EnrollResponse(val deviceId: String, val deviceToken: String, val child: EnrolledChild)
 @Serializable data class Heartbeat(
@@ -77,6 +80,17 @@ class ApiClient(private val prefs: Credentials, quick: Boolean = false) {
         val request = Request.Builder().url("${normalize(serverUrl)}/device/v1/enroll").post(body).build()
         return json.decodeFromString(EnrollResponse.serializer(), execute(request))
     }
+
+    /** Child signs in with their own Google account (registered by the parent on the child's profile). */
+    fun enrollWithGoogle(serverUrl: String, req: GoogleEnrollRequest): EnrollResponse {
+        val body = json.encodeToString(GoogleEnrollRequest.serializer(), req).toRequestBody(jsonType)
+        val request = Request.Builder().url("${normalize(serverUrl)}/device/v1/enroll/google").post(body).build()
+        return json.decodeFromString(EnrollResponse.serializer(), execute(request))
+    }
+
+    /** Which sign-in methods the server offers (the Google client ID is public). */
+    fun authOptions(serverUrl: String): AuthOptions =
+        json.decodeFromString(AuthOptions.serializer(), execute(Request.Builder().url("${normalize(serverUrl)}/v1/auth/options").get().build()))
 
     fun fetchPolicy(etag: String?): PolicyFetch {
         val builder = authed("/device/v1/policy").get()

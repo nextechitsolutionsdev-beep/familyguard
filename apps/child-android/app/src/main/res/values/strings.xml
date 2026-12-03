@@ -71,7 +71,7 @@
 
     <!-- QR pairing -->
     <string name="scan_title">Link this phone</string>
-    <string name="scan_body">On your parent\'s FamilyGuard dashboard, open the child\'s page and tap \"Link a new phone\". Then scan the square code shown there.</string>
+    <string name="scan_body">Sign in with the Google account your parent added for you. Or: your parent opens your page in the FamilyGuard dashboard and taps \"Link a new phone\", then you scan the code.</string>
     <string name="scan_button">Scan the code</string>
     <string name="scan_manual">Type the code instead</string>
     <string name="scan_unavailable">The camera scanner isn\'t available on this phone. Type the code instead.</string>
@@ -108,4 +108,10 @@ Server: %1$s</string>
     <string name="role_switch_no">Cancel</string>
     <string name="parent_offline">Can\'t reach FamilyGuard. Check that the internet is on.</string>
     <string name="parent_retry">Try again</string>
+    <string name="google_child_button">Sign in with Google</string>
+    <string name="google_child_hint">Use the Gmail your parent added to your FamilyGuard profile.</string>
+    <string name="google_child_not_found">This Google account is not added to any child. Ask your parent to add your Gmail on your page in the FamilyGuard dashboard, then try again.</string>
+    <string name="google_no_account">There is no Google account on this phone. Add one in Settings > Accounts, or scan the code instead.</string>
+    <string name="google_failed">Google sign-in did not work. Please try again.</string>
+    <string name="google_not_ready">Google sign-in is not available yet. Scan the code instead.</string>
 </resources>

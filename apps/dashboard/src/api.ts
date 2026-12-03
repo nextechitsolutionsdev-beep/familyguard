@@ -90,6 +90,7 @@ export interface Me {
 export interface ChildSummary {
   id: string;
   name: string;
+  googleEmail: string | null;
   birthYear: number | null;
   timezone: string;
   avatarColor: string;

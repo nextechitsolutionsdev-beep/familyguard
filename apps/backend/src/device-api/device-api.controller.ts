@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto';
 import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { z } from 'zod';
+import { GoogleService } from '../auth/google.service';
 import { AuditService } from '../common/audit.service';
 import { normalizeCode, randomToken, sha256 } from '../common/crypto';
 import { AppError, parse } from '../common/errors';
 import { RateLimit } from '../common/rate-limit';
 import { AuthDevice, CurrentDevice } from '../common/request';
 import { PACKAGE_NAME } from '../controls/controls.controller';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService, Queryable } from '../database/database.service';
 import { NotificationsService, NotificationType } from '../notifications/notifications.service';
 import { PolicyService } from '../policy/policy.service';
 import { baseDomain } from '../web/web.controller';
@@ -17,8 +18,7 @@ import { DeviceAuthGuard } from './device-auth.guard';
 const text = (max: number) => z.string().trim().max(max);
 const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-const enrollSchema = z.object({
-  pairingCode: z.string().min(4).max(20),
+const deviceInfo = {
   mode: z.enum(['standard', 'protected']).default('standard'),
   device: z.object({
     model: text(100).optional(),
@@ -28,7 +28,10 @@ const enrollSchema = z.object({
     appVersion: text(40).optional(),
   }),
   capabilities: z.array(text(40)).max(50).default([]),
-});
+};
+const enrollSchema = z.object({ pairingCode: z.string().min(4).max(20), ...deviceInfo });
+const googleEnrollSchema = z.object({ credential: z.string().min(20).max(4096), ...deviceInfo });
+type DeviceInfo = Omit<z.infer<typeof enrollSchema>, 'pairingCode'>;
 
 const heartbeatSchema = z.object({
   policyVersion: z.number().int().min(0).nullish(),
@@ -115,6 +118,7 @@ export class DeviceApiController {
     private readonly policy: PolicyService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly google: GoogleService,
   ) {}
 
   /** Links a phone to a child using the one-time code shown in the parent dashboard. */
@@ -134,17 +138,45 @@ export class DeviceApiController {
       const childId: string = rows[0].child_id;
       const child = await q.query('SELECT id, name, family_id FROM children WHERE id = $1 AND deleted_at IS NULL', [childId]);
       if (!child.rows.length) throw new AppError(400, 'INVALID_PAIRING_CODE');
-      const d = input.device;
-      const dev = await q.query(
-        `INSERT INTO devices (child_id, model, manufacturer, os_version, sdk_int, app_version, mode, secret_hash, capabilities, last_seen_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now()) RETURNING id`,
-        [childId, d.model ?? null, d.manufacturer ?? null, d.osVersion ?? null, d.sdkInt ?? null, d.appVersion ?? null, input.mode, sha256(secret), JSON.stringify(input.capabilities)],
-      );
-      const deviceId: string = dev.rows[0].id;
-      await this.notifications.notifyForDevice(deviceId, 'device_enrolled', { model: d.model ?? null }, q);
-      await this.audit.log({ familyId: child.rows[0].family_id, actorType: 'device', actorId: deviceId, action: 'device.enroll', targetType: 'child', targetId: childId }, q);
-      return { deviceId, deviceToken: `${deviceId}.${secret}`, child: { id: childId, name: child.rows[0].name } };
+      return this.createDevice(q, child.rows[0], input, secret, 'device.enroll');
     });
+  }
+
+  /**
+   * Links a phone by the child signing in with their own Google account, which the parent
+   * registered on the child's profile. Proof of the account replaces the one-time code.
+   */
+  @Post('enroll/google')
+  @RateLimit(10, 60)
+  async enrollWithGoogle(@Body() body: unknown) {
+    const input = parse(googleEnrollSchema, body);
+    const identity = await this.google.verify(input.credential);
+    const secret = randomToken(32);
+    return this.db.tx(async (q) => {
+      const child = await q.query(
+        'SELECT id, name, family_id FROM children WHERE lower(google_email) = lower($1) AND deleted_at IS NULL',
+        [identity.email],
+      );
+      if (!child.rows.length) {
+        throw new AppError(404, 'CHILD_EMAIL_NOT_FOUND', 'No child profile uses this Google account', { email: identity.email });
+      }
+      return this.createDevice(q, child.rows[0], input, secret, 'device.enroll_google');
+    });
+  }
+
+  /** Creates the device record for a child and returns its bearer token (shown once). */
+  private async createDevice(q: Queryable, child: { id: string; name: string; family_id: string }, input: DeviceInfo, secret: string, action: string) {
+    const childId = child.id;
+    const d = input.device;
+    const dev = await q.query(
+      `INSERT INTO devices (child_id, model, manufacturer, os_version, sdk_int, app_version, mode, secret_hash, capabilities, last_seen_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now()) RETURNING id`,
+      [childId, d.model ?? null, d.manufacturer ?? null, d.osVersion ?? null, d.sdkInt ?? null, d.appVersion ?? null, input.mode, sha256(secret), JSON.stringify(input.capabilities)],
+    );
+    const deviceId: string = dev.rows[0].id;
+    await this.notifications.notifyForDevice(deviceId, 'device_enrolled', { model: d.model ?? null }, q);
+    await this.audit.log({ familyId: child.family_id, actorType: 'device', actorId: deviceId, action, targetType: 'child', targetId: childId }, q);
+    return { deviceId, deviceToken: `${deviceId}.${secret}`, child: { id: childId, name: child.name } };
   }
 
   /** Returns the signed-off policy; 304 when the device already has this version (ETag). */

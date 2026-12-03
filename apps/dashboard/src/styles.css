@@ -322,3 +322,4 @@ label.inline input { width: 110px; }
 .legal { width: min(760px, 100%); display: grid; gap: 12px; padding: 30px; line-height: 1.8; }
 .legal h2 { font-size: 1.15rem; margin: 8px 0 4px; }
 .legal p { margin: 0 0 6px; }
+.row.gap { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -18,7 +18,7 @@ export default function AddChildPage() {
     const all: string[] = (Intl as any).supportedValuesOf?.('timeZone') ?? COMMON_ZONES;
     return [...COMMON_ZONES, ...all.filter((z) => !COMMON_ZONES.includes(z))];
   }, []);
-  const [form, setForm] = useState({ name: '', birthYear: '', timezone: 'Africa/Cairo', avatarColor: COLORS[0], consent: false });
+  const [form, setForm] = useState({ name: '', googleEmail: '', birthYear: '', timezone: 'Africa/Cairo', avatarColor: COLORS[0], consent: false });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -29,6 +29,7 @@ export default function AddChildPage() {
     try {
       const child = await api<ChildSummary>('POST', `/v1/families/${me!.families[0].id}/children`, {
         name: form.name,
+        googleEmail: form.googleEmail.trim() || null,
         birthYear: form.birthYear ? Number(form.birthYear) : null,
         timezone: form.timezone,
         avatarColor: form.avatarColor,
@@ -50,6 +51,11 @@ export default function AddChildPage() {
       <label>
         {t('child.name')}
         <input required maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      </label>
+      <label>
+        {t('childGoogle.field')}
+        <input type="email" dir="ltr" placeholder="name@gmail.com" value={form.googleEmail} onChange={(e) => setForm({ ...form, googleEmail: e.target.value })} />
+        <small className="muted">{t('childGoogle.fieldHint')}</small>
       </label>
       <div className="swatches">
         {COLORS.map((c) => (
