@@ -9,7 +9,7 @@ import { errorText, formatRelative, formatTime } from '../../format';
 import type { ChildCtx } from '../Child';
 
 const PERMS = ['usageAccess', 'overlay', 'vpn', 'notifications', 'privateDns'];
-const OFFLINE_CHOICES = [15, 30, 60, 120, 240, 720];
+const OFFLINE_CHOICES = [5, 10, 15, 30, 60, 120, 240, 720];
 
 interface ServerInfo {
   publicUrl: string | null;
