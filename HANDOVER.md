@@ -47,6 +47,9 @@ Legend: ✅ verified on the owner's real phone · 🧪 automated tests only · �
 |---|---|---|
 | Parent accounts (email + password, scrypt, JWT + rotating refresh tokens with reuse detection) | 🧪 (+ used daily in browser) | `backend/src/auth` |
 | Family / children / guardian consent record, per-child time zone | ✅ | `backend/src/children` |
+| Parent sign-in with Google (web button; app 0.4+ native Credential Manager). Same-email password account is linked and its password removed | ✅ web (owner, 2026-12-03) · ⚠️ in-app untested | `backend/src/auth/google.service.ts`, `GoogleButton.tsx`, `ui/GoogleSignIn.kt` |
+| Link a child's phone with the child's own Gmail (parent adds it on the child profile; app 0.5+ "Sign in with Google") | ✅ (owner's phone, 2026-12-03) | `device-api` `enroll/google`, `ChildGoogleCard.tsx`, `ui/MainActivity.kt` |
+| Website first screen: parent / child choice; child path offers the APK. Public `/privacy` and `/terms` | ✅ (browser) | `pages/Welcome.tsx`, `GetApp.tsx`, `Legal.tsx` |
 | QR pairing (download QR + pairing QR `familyguard://pair?s=&c=`), manual fallback, deep link with confirm | ✅ | `dashboard/.../DevicesTab.tsx`, `android/.../ui/MainActivity.kt`, `data/PairingLink.kt` |
 | App inventory + real icons, essential apps hidden, system tools collapsed | ✅ | `usage/Collectors.kt` (`AppCatalog`), `backend/src/icons`, `AppsTab.tsx` |
 | Block app (overlay) | ✅ | `block/BlockOverlay.kt`, `policy/PolicyEngine.kt` |
