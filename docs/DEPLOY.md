@@ -58,6 +58,6 @@ Push to `main` → Dokploy redeploys (enable "Auto Deploy" or press Deploy). Mig
 1. Google Cloud console → a project → **Google Auth Platform**: app name FamilyGuard, External audience, support email.
 2. **Clients → Create client → Web application**. Authorized JavaScript origins: `https://guard.nextechitsolutions.com` (add `http://localhost:8080` and `http://localhost` for local tests). No redirect URIs needed.
 3. **Clients → Create client → Android**. Package `com.familyguard.child`, SHA-1 of the signing key. Team test key: `03:0D:16:E6:C7:44:0E:11:6B:CD:00:FB:A0:53:E4:FB:29:AE:6B:F9`. A Play release key needs its own Android client.
-4. Put the **Web** client ID (not the Android one) in Dokploy → Environment as `GOOGLE_CLIENT_ID`, then Deploy. The app asks the server for it at runtime: no rebuild needed.
+4. The **Web** client ID (not the Android one) is set in the `Dockerfile` (`ENV GOOGLE_CLIENT_ID=...`, Google Cloud project `familyguard-516615`). To use another one, set `GOOGLE_CLIENT_ID` in Dokploy → Environment, then Deploy. The app asks the server for it at runtime: no rebuild needed.
 
 The client ID is public (it is sent to browsers); there is no client secret in this flow. While the consent screen is in "Testing", only listed test users can sign in. Publish it for everyone.

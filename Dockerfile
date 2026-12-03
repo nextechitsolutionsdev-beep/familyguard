@@ -27,6 +27,9 @@ ENV NODE_ENV=production \
     TRUST_PROXY=true \
     DASHBOARD_DIR=/app/dashboard \
     DOWNLOADS_DIR=/app/release
+# Google OAuth "Web application" client ID (public, not a secret; project familyguard-516615).
+# A GOOGLE_CLIENT_ID set in Dokploy's Environment tab overrides this.
+ENV GOOGLE_CLIENT_ID=856200671362-fagm185e9s858ak16utomojc6i6mks6a.apps.googleusercontent.com
 WORKDIR /app
 COPY --from=build /app/apps/backend/package.json backend/package.json
 COPY --from=build /app/apps/backend/node_modules backend/node_modules
