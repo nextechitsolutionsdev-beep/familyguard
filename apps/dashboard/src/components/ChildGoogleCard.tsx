@@ -41,7 +41,7 @@ export default function ChildGoogleCard({ child, onSaved }: { child: ChildSummar
       ) : (
         <form className="stack" onSubmit={(e: FormEvent) => { e.preventDefault(); void save(email.trim()); }}>
           <p className="muted">{t('childGoogle.hint', { name: child.name })}</p>
-          <input type="email" dir="ltr" required placeholder="name@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="email" dir="ltr" name="child-gmail" autoComplete="off" spellCheck={false} required placeholder="name@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button className="btn primary" disabled={busy}>{t('common.save')}</button>
         </form>
       )}

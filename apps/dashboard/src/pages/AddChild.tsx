@@ -54,7 +54,7 @@ export default function AddChildPage() {
       </label>
       <label>
         {t('childGoogle.field')}
-        <input type="email" dir="ltr" placeholder="name@gmail.com" value={form.googleEmail} onChange={(e) => setForm({ ...form, googleEmail: e.target.value })} />
+        <input type="email" dir="ltr" name="child-gmail" autoComplete="off" spellCheck={false} placeholder="name@gmail.com" value={form.googleEmail} onChange={(e) => setForm({ ...form, googleEmail: e.target.value })} />
         <small className="muted">{t('childGoogle.fieldHint')}</small>
       </label>
       <div className="swatches">
