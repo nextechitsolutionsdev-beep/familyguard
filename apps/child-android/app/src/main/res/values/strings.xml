@@ -137,7 +137,7 @@ Server: %1$s</string>
     <string name="router_block_confirm">Block "%1$s" from the home internet?</string>
     <string name="router_no_devices">No devices found.</string>
     <string name="router_forget">Forget this router\'s password on this phone</string>
-    <string name="router_privacy">The router password is saved only on this phone, encrypted. It is never sent to FamilyGuard or anyone else.</string>
+    <string name="router_privacy">The router password is saved only on this phone, encrypted, and is never sent anywhere. Only the router make and model are sent to FamilyGuard, so we can add support for it.</string>
     <string name="router_err_credentials">Wrong username or password. Check the sticker under the router.</string>
     <string name="router_err_locked">The router locked sign-in after several wrong tries. Wait a few minutes and try again.</string>
     <string name="router_err_unreachable">The router did not answer. Make sure you are on the home Wi-Fi.</string>

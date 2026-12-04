@@ -84,6 +84,7 @@ export interface Me {
   email: string;
   displayName: string;
   locale: 'ar' | 'en';
+  isAdmin?: boolean;
   families: { id: string; name: string; role: string }[];
 }
 

@@ -324,3 +324,21 @@ label.inline input { width: 110px; }
 .legal p { margin: 0 0 6px; }
 .row.gap { display: flex; flex-wrap: wrap; gap: 10px; }
 .nav-button { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+
+/* Platform owner dashboard */
+button.tab { background: none; border: 0; border-block-end: 4px solid transparent; font: inherit; font-weight: 700; cursor: pointer; }
+button.tab.active { border-color: var(--primary); }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.admin-tile { display: grid; gap: 4px; padding: 18px; }
+.admin-tile-icon { font-size: 1.6rem; }
+.admin-tile-value { font-size: 2rem; line-height: 1.1; }
+.admin-bars { display: flex; align-items: flex-end; gap: 3px; height: 140px; direction: ltr; }
+.admin-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; background: #eef2f7; border-radius: 4px; }
+.admin-bar span { display: block; width: 100%; min-height: 2px; background: var(--primary); border-radius: 4px; }
+.table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.admin-table th, .admin-table td { padding: 10px 8px; border-block-end: 1px solid var(--line); text-align: start; white-space: nowrap; }
+.admin-table th { color: var(--muted); font-weight: 700; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; }
+.pill.ok { background: #e3f4ea; color: #157347; }
+.pill.warn { background: #fff1dc; color: #a35200; }

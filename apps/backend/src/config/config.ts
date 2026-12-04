@@ -33,6 +33,8 @@ const schema = z.object({
   DISABLE_JOBS: bool,
   /** Comma-separated list of extra origins allowed to call the API (CORS). */
   CORS_ORIGINS: z.string().default(''),
+  /** Platform owners (comma-separated emails): see the admin dashboard. Empty = no admin area. */
+  ADMIN_EMAILS: z.string().default(''),
   /** Google OAuth "Web application" client ID. When set, parents can sign in with Google. */
   GOOGLE_CLIENT_ID: z.string().trim().optional(),
   /** Where Google's signing keys are published (overridden only in tests). */

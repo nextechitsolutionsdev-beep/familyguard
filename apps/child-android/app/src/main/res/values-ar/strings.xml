@@ -130,7 +130,7 @@
     <string name="router_block_confirm">تقطع نت البيت عن "%1$s"؟</string>
     <string name="router_no_devices">مفيش أجهزة.</string>
     <string name="router_forget">امسح باسورد الراوتر من الموبايل ده</string>
-    <string name="router_privacy">باسورد الراوتر محفوظ على الموبايل ده بس ومتشفّر، ومش بيتبعت لـ FamilyGuard ولا لأي حد.</string>
+    <string name="router_privacy">باسورد الراوتر محفوظ على الموبايل ده بس ومتشفّر، ومش بيتبعت لأي حد. اللي بيتبعت لـ FamilyGuard هو نوع الراوتر وموديله بس، عشان نضيف دعمه.</string>
     <string name="router_err_credentials">اسم المستخدم أو كلمة السر غلط. بص على الاستيكر اللي تحت الراوتر.</string>
     <string name="router_err_locked">الراوتر قفل الدخول بعد كذا محاولة غلط. استنى كام دقيقة وجرّب تاني.</string>
     <string name="router_err_unreachable">الراوتر مش بيرد. اتأكد إنك على واي فاي البيت.</string>

@@ -6,6 +6,9 @@ import { AuthUser, CurrentUser } from '../common/request';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from './auth.service';
 import { GoogleService } from './google.service';
+import { Inject } from '@nestjs/common';
+import { adminEmails } from '../admin/admin.guard';
+import { AppConfig, CONFIG } from '../config/config';
 import { ParentAuthGuard } from './parent-auth.guard';
 
 const registerSchema = z.object({
@@ -28,6 +31,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly db: DatabaseService,
     private readonly google: GoogleService,
+    @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
   /** Public: which sign-in methods this server offers (the Google client ID is not a secret). */
@@ -96,6 +100,7 @@ export class AuthController {
       email: u.email,
       displayName: u.display_name,
       locale: u.locale,
+      isAdmin: adminEmails(this.config).has(String(u.email).toLowerCase()),
       families: families.rows.map((f) => ({ id: f.id, name: f.name, role: f.role })),
     };
   }

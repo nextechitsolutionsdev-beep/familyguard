@@ -311,5 +311,49 @@
   },
   "router": {
     "nav": "Router"
+  },
+  "admin": {
+    "nav": "Admin",
+    "title": "Admin dashboard",
+    "tabs": {
+      "overview": "Overview",
+      "families": "Families",
+      "routers": "Routers"
+    },
+    "families": "families",
+    "parents": "parents",
+    "viaGoogle": "{{n}} via Google",
+    "children": "children",
+    "withGmail": "{{n}} linked by Gmail",
+    "devices": "linked phones",
+    "onlineNow": "{{n}} online now",
+    "active24h": "phones active in 24 h",
+    "active7d": "{{n}} active in 7 days",
+    "signupsToday": "new sign-ups today",
+    "signupsMore": "{{w}} in 7 days · {{m}} in 30 days",
+    "routerFamilies": "families opened Router",
+    "signupsChart": "New sign-ups",
+    "last30": "Last 30 days",
+    "search": "Search by name or email",
+    "none": "No data yet.",
+    "routerModels": "Routers our customers have",
+    "routerHint": "Most common first: support these next.",
+    "routerRecent": "Latest customers who opened Router",
+    "supported": "Supported",
+    "notSupported": "Not supported yet",
+    "col": {
+      "family": "Family",
+      "email": "Email",
+      "children": "Children",
+      "devices": "Phones",
+      "lastSeen": "Last seen",
+      "router": "Router",
+      "joined": "Joined",
+      "families": "Families",
+      "opens": "Opens",
+      "firmware": "Firmware",
+      "status": "Status",
+      "pageTitle": "Router page title"
+    }
   }
 }

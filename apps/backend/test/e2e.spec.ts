@@ -61,7 +61,7 @@ describeDb('FamilyGuard API (e2e)', () => {
     pool = new Pool({ connectionString: DB });
     await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     const config = loadConfig(
-      { ...process.env, NODE_ENV: 'test', DATABASE_URL: DB!, JWT_SECRET: 'test-secret-that-is-long-enough-1234567890', DISABLE_JOBS: 'true', DEVICE_OFFLINE_MINUTES: '30', GOOGLE_CLIENT_ID: GOOGLE_CLIENT, GOOGLE_JWKS_URL: jwksUrl },
+      { ...process.env, NODE_ENV: 'test', DATABASE_URL: DB!, JWT_SECRET: 'test-secret-that-is-long-enough-1234567890', DISABLE_JOBS: 'true', DEVICE_OFFLINE_MINUTES: '30', GOOGLE_CLIENT_ID: GOOGLE_CLIENT, GOOGLE_JWKS_URL: jwksUrl, ADMIN_EMAILS: ' Parent.A@Example.com ' },
       '/nonexistent/.env',
     );
     app = await createApp(config, { logger: false });
@@ -513,6 +513,42 @@ describeDb('FamilyGuard API (e2e)', () => {
       expect(p.body.device).toEqual({ paused: true, pausedUntil: null });
       expect(p.body.internet.dailyQuotaMb).toBe(1024);
       await request(http).delete(`/v1/children/${childId}/device/pause`).set(authA()).expect(200);
+    });
+  });
+
+  describe('platform owner dashboard and router reports', () => {
+    it('only the platform owner sees the admin area; others get 404', async () => {
+      await request(http).get('/v1/admin/stats').expect(401);
+      await request(http).get('/v1/admin/stats').set(authB()).expect(404);
+      await request(http).get('/v1/admin/routers').set(authB()).expect(404);
+      const meA = await request(http).get('/v1/me').set(authA()).expect(200);
+      const meB = await request(http).get('/v1/me').set(authB()).expect(200);
+      expect(meA.body.isAdmin).toBe(true);
+      expect(meB.body.isAdmin).toBe(false);
+    });
+
+    it('counts families, children and devices', async () => {
+      const res = await request(http).get('/v1/admin/stats').set(authA()).expect(200);
+      expect(res.body.families).toBeGreaterThanOrEqual(2);
+      expect(res.body.parents).toBeGreaterThanOrEqual(2);
+      expect(res.body.children).toBeGreaterThanOrEqual(1);
+      expect(res.body.devices.total).toBeGreaterThanOrEqual(1);
+      expect(res.body.signups.daily).toHaveLength(30);
+      const fams = await request(http).get('/v1/admin/families?q=parent.b').set(authA()).expect(200);
+      expect(fams.body).toHaveLength(1);
+      expect(fams.body[0].ownerEmail).toBe('parent.b@example.com');
+    });
+
+    it('a parent opening the Router section reports the model; the owner sees demand per model', async () => {
+      const report = { vendor: 'Huawei', model: 'HG630 V2', firmware: 'V100R001', pageTitle: 'HG630 V2 Home Gateway' };
+      await request(http).post('/v1/router-reports').set(authB()).send(report).expect(204);
+      await request(http).post('/v1/router-reports').set(authB()).send(report).expect(204);
+      await request(http).post('/v1/router-reports').set(authB()).send({ vendor: '' }).expect(400);
+      await request(http).post('/v1/router-reports').send(report).expect(401);
+      const res = await request(http).get('/v1/admin/routers').set(authA()).expect(200);
+      const hg = res.body.models.find((m: any) => m.model === 'HG630 V2');
+      expect(hg).toMatchObject({ vendor: 'Huawei', families: 1, opens: 2, supported: false });
+      expect(res.body.recent[0]).toMatchObject({ email: 'parent.b@example.com', model: 'HG630 V2' });
     });
   });
 

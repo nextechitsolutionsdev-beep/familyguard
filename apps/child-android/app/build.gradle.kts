@@ -17,7 +17,7 @@ android {
         // Every build gets a higher versionCode (minutes since 2026-01-01), so a new APK always installs
         // as an UPDATE over the previous one. Some phones (e.g. Samsung) refuse same-version reinstalls.
         versionCode = ((System.currentTimeMillis() / 60_000L) - 29_455_200L).toInt().coerceAtLeast(2)
-        versionName = "0.6.0"
+        versionName = "0.6.1"
         // Only ship our languages (drops ~80 unused library translations). Add new languages here.
         resourceConfigurations += listOf("en", "ar")
         // The FamilyGuard server this app talks to by default (parent mode + child pairing).

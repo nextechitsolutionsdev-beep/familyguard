@@ -133,7 +133,16 @@ class ParentActivity : AppCompatActivity() {
 
         /** Router section (native screen: a web page cannot talk to the home router). */
         @JavascriptInterface
-        fun openRouter() = runOnUiThread { startActivity(Intent(this@ParentActivity, com.familyguard.child.router.RouterActivity::class.java)) }
+        fun openRouter() = openRouter("")
+
+        /** Same, with the parent's short-lived access token: lets the app report the router model for this account. */
+        @JavascriptInterface
+        fun openRouter(accessToken: String) = runOnUiThread {
+            startActivity(
+                Intent(this@ParentActivity, com.familyguard.child.router.RouterActivity::class.java)
+                    .putExtra(com.familyguard.child.router.RouterActivity.EXTRA_TOKEN, accessToken.take(4096)),
+            )
+        }
 
         /** Sign-in page > "Continue with Google". The client ID comes from our server (/v1/auth/options). */
         @JavascriptInterface

@@ -67,11 +67,16 @@ private val Danger = Color(0xFFB4232F)
  * Talks only to the router on the local network; the router password never leaves this phone.
  */
 class RouterActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_TOKEN = "access_token"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val token = intent.getStringExtra(EXTRA_TOKEN)?.takeIf { it.isNotBlank() }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Primary, background = Bg)) {
-                Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) { RouterScreen(onClose = { finish() }) }
+                Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) { RouterScreen(token, onClose = { finish() }) }
             }
         }
     }
@@ -87,7 +92,7 @@ private sealed interface Stage {
 }
 
 @Composable
-private fun RouterScreen(onClose: () -> Unit) {
+private fun RouterScreen(token: String?, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val vault = remember { RouterVault(ctx) }
     var stage by remember { mutableStateOf<Stage>(Stage.Detecting) }
@@ -96,7 +101,7 @@ private fun RouterScreen(onClose: () -> Unit) {
 
     LaunchedEffect(attempt) {
         stage = Stage.Detecting
-        stage = withContext(Dispatchers.IO) { detect(ctx, vault, manualAddress.ifBlank { null }) }
+        stage = withContext(Dispatchers.IO) { detect(ctx, vault, manualAddress.ifBlank { null }, token) }
     }
 
     Column(
@@ -139,7 +144,7 @@ private fun RouterScreen(onClose: () -> Unit) {
 }
 
 /** Finds the router on the home network, recognises it and, if we have saved details, signs in. */
-private fun detect(ctx: android.content.Context, vault: RouterVault, manual: String?): Stage {
+private fun detect(ctx: android.content.Context, vault: RouterVault, manual: String?, token: String?): Stage {
     if (manual == null && !HomeNetwork.onLocalNetwork(ctx)) return Stage.NotOnWifi
     val candidates = buildList {
         manual?.let { LanAddress.normalise(it)?.let(::add) ?: return Stage.NotFound(manual) }
@@ -154,6 +159,7 @@ private fun detect(ctx: android.content.Context, vault: RouterVault, manual: Str
         val probe = runCatching { session.probe() }.getOrNull() ?: continue
         val identity = RouterAdapters.find(probe)
         val adapter = RouterAdapters.byId(identity?.adapterId)
+        RouterReport.send(token, identity, probe)
         if (identity == null || adapter == null) return Stage.Unsupported(address, identity)
         val saved = vault.load()?.takeIf { it.address == address }
         if (saved != null) {

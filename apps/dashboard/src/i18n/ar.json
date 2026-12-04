@@ -319,5 +319,49 @@
   },
   "router": {
     "nav": "الراوتر"
+  },
+  "admin": {
+    "nav": "الإدارة",
+    "title": "لوحة الإدارة",
+    "tabs": {
+      "overview": "نظرة عامة",
+      "families": "الأسر",
+      "routers": "الراوترات"
+    },
+    "families": "أسرة مشتركة",
+    "parents": "ولي أمر",
+    "viaGoogle": "{{n}} دخلوا بـ Google",
+    "children": "طفل",
+    "withGmail": "{{n}} مربوطين بالـGmail",
+    "devices": "موبايل مربوط",
+    "onlineNow": "{{n}} متصل دلوقتي",
+    "active24h": "موبايل نشط آخر 24 ساعة",
+    "active7d": "{{n}} نشط آخر 7 أيام",
+    "signupsToday": "اشتراك جديد النهارده",
+    "signupsMore": "{{w}} في 7 أيام · {{m}} في 30 يوم",
+    "routerFamilies": "أسرة فتحت قسم الراوتر",
+    "signupsChart": "الاشتراكات الجديدة",
+    "last30": "آخر 30 يوم",
+    "search": "دوّر بالاسم أو الإيميل",
+    "none": "مفيش بيانات لسه.",
+    "routerModels": "الراوترات عند العملاء",
+    "routerHint": "الأكتر انتشارًا فوق: دي اللي نضيف دعمها الأول.",
+    "routerRecent": "آخر العملاء اللي فتحوا قسم الراوتر",
+    "supported": "مدعوم",
+    "notSupported": "لسه مش مدعوم",
+    "col": {
+      "family": "الأسرة",
+      "email": "الإيميل",
+      "children": "أطفال",
+      "devices": "موبايلات",
+      "lastSeen": "آخر ظهور",
+      "router": "الراوتر",
+      "joined": "تاريخ الاشتراك",
+      "families": "عدد الأسر",
+      "opens": "مرات الفتح",
+      "firmware": "السوفت وير",
+      "status": "الحالة",
+      "pageTitle": "اسم صفحة الراوتر"
+    }
   }
 }
