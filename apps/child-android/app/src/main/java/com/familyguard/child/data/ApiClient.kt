@@ -16,7 +16,8 @@ import java.util.concurrent.TimeUnit
 /** Server error with the backend's machine-readable code (e.g. INVALID_PAIRING_CODE, DEVICE_RETIRED). */
 class ApiException(val status: Int, val code: String) : Exception("$status $code")
 
-@Serializable data class DeviceInfo(val model: String, val manufacturer: String, val osVersion: String, val sdkInt: Int, val appVersion: String)
+/** installId: SHA-256 of the Android ID (never the raw value). The server uses it only so one phone gets one free trial. */
+@Serializable data class DeviceInfo(val model: String, val manufacturer: String, val osVersion: String, val sdkInt: Int, val appVersion: String, val installId: String? = null)
 @Serializable data class EnrollRequest(val pairingCode: String, val mode: String, val device: DeviceInfo, val capabilities: List<String>)
 @Serializable data class GoogleEnrollRequest(val credential: String, val mode: String, val device: DeviceInfo, val capabilities: List<String>)
 @Serializable data class GoogleClient(val clientId: String)
@@ -161,3 +162,10 @@ class ApiClient(private val prefs: Credentials, quick: Boolean = false) {
 
 @Suppress("unused")
 private val emptyPayload = JsonObject(emptyMap())
+
+/** SHA-256 (hex) of this phone's Android ID; null if the phone does not provide one. */
+fun installId(ctx: android.content.Context): String? {
+    val raw = android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: return null
+    if (raw.isBlank()) return null
+    return java.security.MessageDigest.getInstance("SHA-256").digest("familyguard:$raw".toByteArray()).joinToString("") { "%02x".format(it) }
+}

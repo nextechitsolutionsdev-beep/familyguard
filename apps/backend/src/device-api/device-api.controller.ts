@@ -26,6 +26,8 @@ const deviceInfo = {
     osVersion: text(40).optional(),
     sdkInt: z.number().int().min(1).max(100).optional(),
     appVersion: text(40).optional(),
+    /** SHA-256 of the phone's Android ID, computed on the phone. Only used so one phone gets one free trial. */
+    installId: z.string().regex(/^[0-9a-f]{64}$/).nullish(),
   }),
   capabilities: z.array(text(40)).max(50).default([]),
 };
@@ -174,9 +176,22 @@ export class DeviceApiController {
       [childId, d.model ?? null, d.manufacturer ?? null, d.osVersion ?? null, d.sdkInt ?? null, d.appVersion ?? null, input.mode, sha256(secret), JSON.stringify(input.capabilities)],
     );
     const deviceId: string = dev.rows[0].id;
+    if (d.installId) await this.applyTrialLimit(q, deviceId, child.family_id, d.installId);
     await this.notifications.notifyForDevice(deviceId, 'device_enrolled', { model: d.model ?? null }, q);
     await this.audit.log({ familyId: child.family_id, actorType: 'device', actorId: deviceId, action, targetType: 'child', targetId: childId }, q);
     return { deviceId, deviceToken: `${deviceId}.${secret}`, child: { id: childId, name: child.name } };
+  }
+
+  /** One free trial per phone: a phone already used in a trial cannot start a fresh 30 days in a new account. */
+  private async applyTrialLimit(q: Queryable, deviceId: string, familyId: string, installId: string) {
+    const hw = sha256(`trial:${installId}`);
+    await q.query('UPDATE devices SET hw_hash = $2 WHERE id = $1', [deviceId, hw]);
+    await q.query('INSERT INTO device_trials (hw_hash, first_family_id) VALUES ($1, $2) ON CONFLICT (hw_hash) DO NOTHING', [hw, familyId]);
+    await q.query(
+      `UPDATE families f SET trial_ends_at = least(f.trial_ends_at, t.first_seen_at + interval '30 days')
+         FROM device_trials t WHERE t.hw_hash = $2 AND f.id = $1`,
+      [familyId, hw],
+    );
   }
 
   /** Returns the signed-off policy; 304 when the device already has this version (ETag). */

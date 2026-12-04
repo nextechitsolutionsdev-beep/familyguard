@@ -128,6 +128,10 @@ class ParentActivity : AppCompatActivity() {
     /** Called from the dashboard page. */
     inner class Bridge {
         /** Settings > "This is a child's phone?" */
+        /** "system" | "light" | "dark", chosen in the dashboard Settings: native screens follow it too. */
+        @JavascriptInterface
+        fun setTheme(choice: String) = FgTheme.setChoice(this@ParentActivity, choice)
+
         @JavascriptInterface
         fun switchToChildMode() = runOnUiThread { this@ParentActivity.switchToChildMode() }
 

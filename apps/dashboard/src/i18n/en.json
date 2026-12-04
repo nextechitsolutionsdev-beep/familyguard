@@ -233,7 +233,14 @@
     },
     "appMode": "This phone's mode",
     "appModeHint": "This phone is in parent mode. If it's a child's phone, switch it to child mode.",
-    "switchToChild": "Child's phone? Switch to child mode"
+    "switchToChild": "Child's phone? Switch to child mode",
+    "theme": "Appearance",
+    "themeHint": "\"Automatic\" follows your phone or computer (light by day, dark if you use dark mode).",
+    "themes": {
+      "system": "Automatic",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "errors": {
     "NETWORK": "Can't reach the server. Make sure it is running.",
@@ -352,12 +359,31 @@
       "opens": "Opens",
       "firmware": "Firmware",
       "status": "Status",
-      "pageTitle": "Router page title"
+      "pageTitle": "Router page title",
+      "subscription": "Subscription"
     },
     "siteName": "FamilyGuard Admin",
     "signInHint": "Platform owner only.",
     "noAccessTitle": "No access",
     "noAccess": "The account {{email}} is not an admin.",
-    "webOnly": "Open this page in a web browser."
+    "webOnly": "Open this page in a web browser.",
+    "sub": {
+      "title": "Subscriptions",
+      "trial": "Free trial",
+      "active": "Subscribed",
+      "expired": "Trial ended (not subscribed)",
+      "ending7d": "{{n}} end within 7 days",
+      "revenue": "Expected income this month",
+      "perFamily": "{{price}} per family",
+      "noPrice": "Set the price below",
+      "priceTitle": "Subscription price (per family, per month)",
+      "priceHint": "Used only to calculate expected income. Payments are not collected here yet.",
+      "until": "Paid until {{date}}",
+      "trialUntil": "Trial until {{date}}",
+      "addMonth": "+1 month paid",
+      "cancel": "Cancel",
+      "confirmAdd": "Mark \"{{name}}\" as paid for {{n}} more month(s)?",
+      "confirmCancel": "Cancel the subscription of \"{{name}}\"?"
+    }
   }
 }

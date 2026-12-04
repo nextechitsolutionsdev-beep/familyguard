@@ -1,5 +1,7 @@
 package com.familyguard.child.router
 
+import com.familyguard.child.ui.FgColors
+import com.familyguard.child.ui.FamilyGuardTheme
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -29,7 +31,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,14 +54,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Primary = Color(0xFF2563C9)
-private val Bg = Color(0xFFF3F6F9)
-private val TextMain = Color(0xFF102033)
-private val TextMuted = Color(0xFF4A5A6E)
-private val OkSoft = Color(0xFFE3F4EA)
-private val Ok = Color(0xFF157347)
-private val WarnSoft = Color(0xFFFFF1DC)
-private val Danger = Color(0xFFB4232F)
+private val Primary get() = FgColors.primary
+private val Bg get() = FgColors.bg
+private val TextMain get() = FgColors.text
+private val TextMuted get() = FgColors.muted
+private val OkSoft get() = FgColors.okSoft
+private val Ok get() = FgColors.ok
+private val WarnSoft get() = FgColors.warnSoft
+private val Danger get() = FgColors.danger
 
 /**
  * "Router" section of parent mode: manage the home router while on the home Wi-Fi.
@@ -75,7 +76,7 @@ class RouterActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val token = intent.getStringExtra(EXTRA_TOKEN)?.takeIf { it.isNotBlank() }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Primary, background = Bg)) {
+            FamilyGuardTheme {
                 Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) { RouterScreen(token, onClose = { finish() }) }
             }
         }
@@ -243,7 +244,7 @@ private fun DevicesCard(s: Stage.Ready, vault: RouterVault, onSignedOut: () -> U
     val list = devices
     if (list == null && error == null) Body(stringResource(R.string.router_loading_devices))
     list?.forEach { d ->
-        Card2(if (d.blocked) WarnSoft else Color.White) {
+        Card2(if (d.blocked) WarnSoft else FgColors.card) {
             Text((if (d.blocked) "⛔ " else if (d.online) "🟢 " else "⚪ ") + (d.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.router_unnamed)),
                 fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextMain)
             Small(listOfNotNull(d.ip, d.mac, d.connection?.let { if (it == "wifi") "Wi-Fi" + (d.band?.let { b -> " $b" } ?: "") else "Ethernet" }).joinToString(" · "))
@@ -297,7 +298,7 @@ private fun AddressField(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun Card2(color: Color = Color.White, content: @Composable () -> Unit) {
+private fun Card2(color: Color = FgColors.card, content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = color), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }

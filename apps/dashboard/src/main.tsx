@@ -9,6 +9,7 @@ import { AuthProvider } from './auth';
 import { UiProvider } from './components/ui';
 import './i18n';
 import './styles.css';
+import './theme';
 import { applyTextSize } from './textSize';
 
 applyTextSize();

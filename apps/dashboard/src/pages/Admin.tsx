@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
-import { formatRelative } from '../format';
+import { useUi } from '../components/ui';
+import { errorText, formatRelative } from '../format';
 import { usePolling } from '../usePolling';
 
 interface Stats {
@@ -13,7 +14,11 @@ interface Stats {
   devices: { total: number; onlineNow: number; last24h: number; last7d: number };
   signups: { today: number; last7d: number; last30d: number; daily: { day: string; signups: number }[] };
   familiesWithRouterReport: number;
+  subscriptions: { trial: number; active: number; expired: number; trialEnding7d: number };
+  price: { monthly: number; currency: string } | null;
+  monthlyRevenue: number | null;
 }
+type SubStatus = 'trial' | 'active' | 'expired';
 interface FamilyRow {
   id: string;
   name: string;
@@ -24,6 +29,9 @@ interface FamilyRow {
   devices: number;
   lastSeenAt: string | null;
   routers: string | null;
+  status: SubStatus;
+  trialEndsAt: string;
+  subscribedUntil: string | null;
 }
 interface RouterModel {
   vendor: string;
@@ -49,9 +57,25 @@ export default function AdminPage() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'overview' | 'families' | 'routers'>('overview');
   const [q, setQ] = useState('');
-  const { data: stats } = usePolling(() => api<Stats>('GET', '/v1/admin/stats'), 30_000);
-  const { data: families } = usePolling(() => api<FamilyRow[]>('GET', `/v1/admin/families?q=${encodeURIComponent(q)}`), 60_000, [q]);
+  const { data: stats, refresh: refreshStats } = usePolling(() => api<Stats>('GET', '/v1/admin/stats'), 30_000);
+  const { data: families, refresh: refreshFamilies } = usePolling(() => api<FamilyRow[]>('GET', `/v1/admin/families?q=${encodeURIComponent(q)}`), 60_000, [q]);
   const { data: routers } = usePolling(() => api<{ models: RouterModel[]; recent: RouterRecent[] }>('GET', '/v1/admin/routers'), 60_000);
+
+  const ui = useUi();
+  const money = (n: number, cur: string) => `${n.toLocaleString()} ${cur}`;
+
+  async function addMonths(f: FamilyRow, months: number) {
+    const msg = months === 0 ? t('admin.sub.confirmCancel', { name: f.name }) : t('admin.sub.confirmAdd', { name: f.name, n: months });
+    if (!(await ui.confirm(msg, { danger: months === 0 }))) return;
+    try {
+      await api('POST', `/v1/admin/families/${f.id}/subscription`, { months });
+      ui.toast(t('common.saved'));
+      void refreshFamilies();
+      void refreshStats();
+    } catch (err) {
+      ui.toast(errorText(err), 'error');
+    }
+  }
 
   const max = Math.max(1, ...(stats?.signups.daily.map((d) => d.signups) ?? [1]));
 
@@ -77,6 +101,19 @@ export default function AdminPage() {
             <Tile icon="🆕" value={stats.signups.today} label={t('admin.signupsToday')} sub={t('admin.signupsMore', { w: stats.signups.last7d, m: stats.signups.last30d })} />
             <Tile icon="📶" value={stats.familiesWithRouterReport} label={t('admin.routerFamilies')} />
           </div>
+          <h2>{t('admin.sub.title')}</h2>
+          <div className="admin-tiles">
+            <Tile icon="⏳" value={stats.subscriptions.trial} label={t('admin.sub.trial')} sub={t('admin.sub.ending7d', { n: stats.subscriptions.trialEnding7d })} />
+            <Tile icon="💳" value={stats.subscriptions.active} label={t('admin.sub.active')} />
+            <Tile icon="⛔" value={stats.subscriptions.expired} label={t('admin.sub.expired')} />
+            <Tile
+              icon="💰"
+              value={stats.monthlyRevenue != null && stats.price ? money(stats.monthlyRevenue, stats.price.currency) : '—'}
+              label={t('admin.sub.revenue')}
+              sub={stats.price ? t('admin.sub.perFamily', { price: money(stats.price.monthly, stats.price.currency) }) : t('admin.sub.noPrice')}
+            />
+          </div>
+          <PriceCard current={stats.price} onSaved={() => void refreshStats()} />
           <section className="card">
             <h2>{t('admin.signupsChart')}</h2>
             <div className="admin-bars" role="img" aria-label={t('admin.signupsChart')}>
@@ -105,6 +142,7 @@ export default function AdminPage() {
                   <th>{t('admin.col.lastSeen')}</th>
                   <th>{t('admin.col.router')}</th>
                   <th>{t('admin.col.joined')}</th>
+                  <th>{t('admin.col.subscription')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -117,6 +155,20 @@ export default function AdminPage() {
                     <td>{f.lastSeenAt ? formatRelative(f.lastSeenAt) : '—'}</td>
                     <td dir="ltr">{f.routers ?? '—'}</td>
                     <td>{new Date(f.createdAt).toLocaleDateString()}</td>
+                    <td>
+                      <span className={`pill ${f.status === 'active' ? 'ok' : f.status === 'trial' ? 'info' : 'warn'}`}>{t(`admin.sub.${f.status}`)}</span>
+                      <small className="muted">
+                        {f.status === 'active' && f.subscribedUntil
+                          ? t('admin.sub.until', { date: new Date(f.subscribedUntil).toLocaleDateString() })
+                          : t('admin.sub.trialUntil', { date: new Date(f.trialEndsAt).toLocaleDateString() })}
+                      </small>
+                      <div className="row gap">
+                        <button type="button" className="btn small-btn" onClick={() => void addMonths(f, 1)}>{t('admin.sub.addMonth')}</button>
+                        {f.subscribedUntil && (
+                          <button type="button" className="btn small-btn" onClick={() => void addMonths(f, 0)}>{t('admin.sub.cancel')}</button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -188,7 +240,40 @@ export default function AdminPage() {
   );
 }
 
-function Tile({ icon, value, label, sub }: { icon: string; value: number; label: string; sub?: string }) {
+/** The subscription price, used only to estimate income (payments are not taken here). */
+function PriceCard({ current, onSaved }: { current: Stats['price']; onSaved: () => void }) {
+  const { t } = useTranslation();
+  const ui = useUi();
+  const [value, setValue] = useState(current ? String(current.monthly) : '');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const monthly = Number(value);
+    if (!value || !Number.isFinite(monthly) || monthly < 0) return;
+    setBusy(true);
+    try {
+      await api('PUT', '/v1/admin/settings/price', { monthly, currency: current?.currency ?? 'EGP' });
+      ui.toast(t('common.saved'));
+      onSaved();
+    } catch (err) {
+      ui.toast(errorText(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="card">
+      <h2>{t('admin.sub.priceTitle')}</h2>
+      <p className="muted small">{t('admin.sub.priceHint')}</p>
+      <div className="row gap">
+        <input type="number" min={0} step="0.01" inputMode="decimal" dir="ltr" value={value} onChange={(e) => setValue(e.target.value)} style={{ maxWidth: 160 }} />
+        <span>{current?.currency ?? 'EGP'}</span>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{t('common.save')}</button>
+      </div>
+    </section>
+  );
+}
+
+function Tile({ icon, value, label, sub }: { icon: string; value: number | string; label: string; sub?: string }) {
   return (
     <div className="card admin-tile">
       <span className="admin-tile-icon" aria-hidden>{icon}</span>

@@ -35,7 +35,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +68,7 @@ import com.familyguard.child.R
 import com.familyguard.child.data.ApiClient
 import com.familyguard.child.data.ApiException
 import com.familyguard.child.data.DeviceInfo
+import com.familyguard.child.data.installId
 import com.familyguard.child.data.EnrollRequest
 import com.familyguard.child.data.GoogleEnrollRequest
 import com.familyguard.child.data.PairingInfo
@@ -94,15 +94,15 @@ import java.time.Instant
 import java.util.Date
 
 // Calm, high-contrast palette (matches the parent dashboard).
-private val Primary = Color(0xFF2563C9)
-private val Bg = Color(0xFFF3F6F9)
-private val TextMain = Color(0xFF102033)
-private val TextMuted = Color(0xFF4A5A6E)
-private val Ok = Color(0xFF157347)
-private val OkSoft = Color(0xFFE3F4EA)
-private val Warn = Color(0xFFA35200)
-private val WarnSoft = Color(0xFFFFF1DC)
-private val Danger = Color(0xFFB4232F)
+private val Primary get() = FgColors.primary
+private val Bg get() = FgColors.bg
+private val TextMain get() = FgColors.text
+private val TextMuted get() = FgColors.muted
+private val Ok get() = FgColors.ok
+private val OkSoft get() = FgColors.okSoft
+private val Warn get() = FgColors.warn
+private val WarnSoft get() = FgColors.warnSoft
+private val Danger get() = FgColors.danger
 
 class MainActivity : AppCompatActivity() {
     /** A pairing link that opened the app (QR scanned with the phone's normal camera). */
@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Primary, background = Bg)) {
+            FamilyGuardTheme {
                 Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) { App(prefs, incomingLink) }
             }
         }
@@ -195,7 +195,7 @@ private fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit
 }
 
 @Composable
-private fun SoftCard(color: Color = Color.White, content: @Composable () -> Unit) {
+private fun SoftCard(color: Color = FgColors.card, content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = color), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
     }
@@ -213,7 +213,7 @@ private fun LanguageRow(prefs: Prefs) {
                     prefs.languageChosen = true
                     Localized.apply(code) // recreates the screen in the chosen language
                 },
-                colors = if (selected) ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFE6EEFB), contentColor = Primary) else ButtonDefaults.outlinedButtonColors(),
+                colors = if (selected) ButtonDefaults.outlinedButtonColors(containerColor = FgColors.primarySoft, contentColor = Primary) else ButtonDefaults.outlinedButtonColors(),
             ) { Text(label, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
         }
     }
@@ -254,7 +254,7 @@ private suspend fun enrollWith(
     return try {
         val url = ApiClient.normalize(server)
         val mode = if (OwnerEnforcer(ctx).isActive) "protected" else "standard"
-        val device = DeviceInfo(Build.MODEL, Build.MANUFACTURER, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, BuildConfigInfo.versionName(ctx))
+        val device = DeviceInfo(Build.MODEL, Build.MANUFACTURER, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, BuildConfigInfo.versionName(ctx), installId(ctx))
         val res = withContext(Dispatchers.IO) { call(ApiClient(prefs), url, mode, device) }
         prefs.saveEnrollment(url, res.deviceToken, res.child.name)
         prefs.wasUnlinked = false
@@ -370,7 +370,7 @@ private fun PairScreen(prefs: Prefs, incomingLink: MutableState<PairingInfo?>, o
                 link(PairingInfo(server, code))
             }
         }
-        SoftCard(Color(0xFFEAF2FB)) { Text(stringResource(R.string.transparency_short), fontSize = 15.sp, color = TextMuted, lineHeight = 22.sp) }
+        SoftCard(FgColors.infoSoft) { Text(stringResource(R.string.transparency_short), fontSize = 15.sp, color = TextMuted, lineHeight = 22.sp) }
         TextButton({ prefs.role = null; onDone() }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.role_back), fontSize = 15.sp, color = TextMuted)
         }
@@ -403,7 +403,7 @@ private fun RoleScreen(prefs: Prefs, onChild: () -> Unit) {
 private fun RoleCard(icon: String, title: String, desc: String, onClick: () -> Unit) {
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = FgColors.card),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -482,7 +482,7 @@ private fun PermissionsScreen(onDone: () -> Unit) {
 
 @Composable
 private fun PermissionItem(number: String, title: String, desc: String, granted: Boolean, onGrant: () -> Unit) {
-    SoftCard(if (granted) OkSoft else Color.White) {
+    SoftCard(if (granted) OkSoft else FgColors.card) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (granted) "✓" else number, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (granted) Ok else Primary, modifier = Modifier.padding(end = 14.dp))
             Column(Modifier.weight(1f)) {
@@ -540,7 +540,7 @@ private fun StatusScreen(prefs: Prefs, onFixPermissions: () -> Unit, onChanged: 
                 )
             }
             if (policy.web.isActive && !internet.blocked) {
-                SoftCard(Color(0xFFEAF2FB)) { Text("🛡️  " + stringResource(R.string.web_filter_on), fontSize = 17.sp, color = TextMain, lineHeight = 24.sp) }
+                SoftCard(FgColors.infoSoft) { Text("🛡️  " + stringResource(R.string.web_filter_on), fontSize = 17.sp, color = TextMain, lineHeight = 24.sp) }
             }
             policy.internet.dailyQuotaMb?.let { mb -> Body(stringResource(R.string.internet_quota, formatMb(live.bytesToday), formatMb(mb * 1024L * 1024L)), TextMain) }
             RuleSection(stringResource(R.string.blocked_apps), policy.apps.filter { it.action == Rules.BLOCK }.map { "⛔  " + catalog.label(it.packageName) })

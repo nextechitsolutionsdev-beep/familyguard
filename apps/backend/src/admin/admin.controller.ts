@@ -1,5 +1,9 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { z } from 'zod';
 import { ParentAuthGuard } from '../auth/parent-auth.guard';
+import { AuditService } from '../common/audit.service';
+import { AppError, parse } from '../common/errors';
+import { AuthUser, CurrentUser } from '../common/request';
 import { DatabaseService } from '../database/database.service';
 import { ONLINE_WINDOW_SECONDS } from '../devices/devices.controller';
 import { AdminGuard } from './admin.guard';
@@ -7,12 +11,30 @@ import { AdminGuard } from './admin.guard';
 /** Accounts created by automated tests are never counted. */
 const REAL_USERS = `SELECT id FROM users WHERE deleted_at IS NULL AND email NOT ILIKE '%@familyguard.test'`;
 const REAL_FAMILIES = `SELECT DISTINCT m.family_id FROM family_members m WHERE m.user_id IN (${REAL_USERS})`;
+/** 'active' = paid, 'trial' = free 30 days, 'expired' = trial over and not paid. */
+const STATUS = `CASE WHEN f.subscribed_until > now() THEN 'active' WHEN f.trial_ends_at > now() THEN 'trial' ELSE 'expired' END`;
 
-/** Platform-owner dashboard: growth and usage numbers, families list, routers customers have. Read-only. */
+const priceSchema = z.object({ monthly: z.number().min(0).max(100000), currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).default('EGP') });
+const subscriptionSchema = z.object({ months: z.number().int().min(0).max(36) });
+
+export interface Price {
+  monthly: number;
+  currency: string;
+}
+
+/** Platform-owner dashboard: growth and usage numbers, subscriptions, families list, routers customers have. */
 @Controller('v1/admin')
 @UseGuards(ParentAuthGuard, AdminGuard)
 export class AdminController {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private async price(): Promise<Price | null> {
+    const { rows } = await this.db.query(`SELECT value FROM app_settings WHERE key = 'price'`);
+    return rows[0]?.value ?? null;
+  }
 
   @Get('stats')
   async stats() {
@@ -44,8 +66,20 @@ export class AdminController {
          FROM generate_series((now() AT TIME ZONE 'Africa/Cairo')::date - 29, (now() AT TIME ZONE 'Africa/Cairo')::date, interval '1 day') d
         ORDER BY d`,
     );
+    const subs = await this.db.query(
+      `SELECT count(*) FILTER (WHERE st = 'trial')::int AS trial,
+              count(*) FILTER (WHERE st = 'active')::int AS active,
+              count(*) FILTER (WHERE st = 'expired')::int AS expired,
+              count(*) FILTER (WHERE st = 'trial' AND trial_ends_at < now() + interval '7 days')::int AS trial_ending_7d
+         FROM (SELECT ${STATUS} AS st, f.trial_ends_at FROM families f WHERE f.id IN (${REAL_FAMILIES})) x`,
+    );
+    const price = await this.price();
+    const s = subs.rows[0];
     const r = rows[0];
     return {
+      subscriptions: { trial: s.trial, active: s.active, expired: s.expired, trialEnding7d: s.trial_ending_7d },
+      price,
+      monthlyRevenue: price ? Math.round(price.monthly * s.active * 100) / 100 : null,
       parents: r.parents,
       googleParents: r.google_parents,
       families: r.families,
@@ -61,7 +95,7 @@ export class AdminController {
   async families(@Query('q') q?: string) {
     const search = (q ?? '').trim().slice(0, 100);
     const { rows } = await this.db.query(
-      `SELECT f.id, f.name, f.created_at,
+      `SELECT f.id, f.name, f.created_at, f.trial_ends_at, f.subscribed_until, ${STATUS} AS status,
               (SELECT u.email FROM family_members m JOIN users u ON u.id = m.user_id WHERE m.family_id = f.id AND m.role = 'owner' LIMIT 1) AS owner_email,
               (SELECT u.google_sub IS NOT NULL FROM family_members m JOIN users u ON u.id = m.user_id WHERE m.family_id = f.id AND m.role = 'owner' LIMIT 1) AS google,
               (SELECT count(*) FROM children c WHERE c.family_id = f.id AND c.deleted_at IS NULL)::int AS children,
@@ -86,7 +120,41 @@ export class AdminController {
       devices: r.devices,
       lastSeenAt: r.last_seen_at ? new Date(r.last_seen_at).toISOString() : null,
       routers: r.routers ?? null,
+      status: r.status as 'trial' | 'active' | 'expired',
+      trialEndsAt: new Date(r.trial_ends_at).toISOString(),
+      subscribedUntil: r.subscribed_until ? new Date(r.subscribed_until).toISOString() : null,
     }));
+  }
+
+  /** Subscription price (per family per month), used to estimate monthly income. */
+  @Put('settings/price')
+  async setPrice(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    const price = parse(priceSchema, body);
+    await this.db.query(
+      `INSERT INTO app_settings (key, value) VALUES ('price', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [JSON.stringify(price)],
+    );
+    await this.audit.log({ familyId: null, actorType: 'user', actorId: user.id, action: 'admin.price_set', metadata: price });
+    return price;
+  }
+
+  /**
+   * Manually adds paid months to a family (e.g. paid by cash / transfer before Google Play billing exists).
+   * months = 0 cancels the subscription.
+   */
+  @Post('families/:familyId/subscription')
+  @HttpCode(200)
+  async setSubscription(@CurrentUser() user: AuthUser, @Param('familyId', ParseUUIDPipe) familyId: string, @Body() body: unknown) {
+    const { months } = parse(subscriptionSchema, body);
+    const { rows } = await this.db.query(
+      `UPDATE families f SET subscribed_until = CASE WHEN $2::int = 0 THEN NULL
+                ELSE greatest(coalesce(f.subscribed_until, now()), now()) + make_interval(months => $2::int) END
+        WHERE f.id = $1 RETURNING f.subscribed_until, ${STATUS} AS status`,
+      [familyId, months],
+    );
+    if (!rows.length) throw new AppError(404, 'FAMILY_NOT_FOUND');
+    await this.audit.log({ familyId, actorType: 'user', actorId: user.id, action: 'admin.subscription_set', targetType: 'family', targetId: familyId, metadata: { months } });
+    return { status: rows[0].status, subscribedUntil: rows[0].subscribed_until ? new Date(rows[0].subscribed_until).toISOString() : null };
   }
 
   /** Routers customers have, most common first: what to support next. */

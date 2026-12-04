@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FamilyGuard" parent="Theme.AppCompat.Light.NoActionBar">
+    <!-- DayNight: follows the phone's light/dark setting (also tells the dashboard WebView which one to use). -->
+    <style name="Theme.FamilyGuard" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:statusBarColor">#3557E6</item>
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/fg_window</item>
     </style>
 </resources>

@@ -550,6 +550,46 @@ describeDb('FamilyGuard API (e2e)', () => {
       expect(hg).toMatchObject({ vendor: 'Huawei', families: 1, opens: 2, supported: false });
       expect(res.body.recent[0]).toMatchObject({ email: 'parent.b@example.com', model: 'HG630 V2' });
     });
+
+    it('new families start a 30-day trial; the owner sees trial and paid counts and estimated income', async () => {
+      const before = await request(http).get('/v1/admin/stats').set(authA()).expect(200);
+      expect(before.body.subscriptions.trial).toBeGreaterThanOrEqual(2);
+      expect(before.body.monthlyRevenue).toBeNull();
+      const fam = (await request(http).get('/v1/admin/families?q=parent.b').set(authA()).expect(200)).body[0];
+      expect(fam.status).toBe('trial');
+      const days = (new Date(fam.trialEndsAt).getTime() - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(29);
+      expect(days).toBeLessThanOrEqual(30);
+
+      await request(http).put('/v1/admin/settings/price').set(authB()).send({ monthly: 99 }).expect(404);
+      await request(http).put('/v1/admin/settings/price').set(authA()).send({ monthly: -1 }).expect(400);
+      await request(http).put('/v1/admin/settings/price').set(authA()).send({ monthly: 99 }).expect(200);
+      await request(http).post(`/v1/admin/families/${fam.id}/subscription`).set(authB()).send({ months: 1 }).expect(404);
+      const sub = await request(http).post(`/v1/admin/families/${fam.id}/subscription`).set(authA()).send({ months: 1 }).expect(200);
+      expect(sub.body.status).toBe('active');
+      const after = await request(http).get('/v1/admin/stats').set(authA()).expect(200);
+      expect(after.body.subscriptions.active).toBe(before.body.subscriptions.active + 1);
+      expect(after.body.price).toEqual({ monthly: 99, currency: 'EGP' });
+      expect(after.body.monthlyRevenue).toBe(99 * after.body.subscriptions.active);
+      const cancel = await request(http).post(`/v1/admin/families/${fam.id}/subscription`).set(authA()).send({ months: 0 }).expect(200);
+      expect(cancel.body).toEqual({ status: 'trial', subscribedUntil: null });
+    });
+
+    it('one phone gets one free trial: re-linking it to a new account does not restart 30 days', async () => {
+      const installId = 'ab'.repeat(32);
+      const codeA = (await request(http).post(`/v1/children/${childId}/pairing-codes`).set(authA()).expect(201)).body.code;
+      await request(http).post('/device/v1/enroll').send({ pairingCode: codeA, device: { model: 'Trial phone', installId } }).expect(201);
+      await request(http).post('/device/v1/enroll').send({ pairingCode: 'XXXXXXXX', device: { installId: 'not-a-hash' } }).expect(400);
+      // Pretend that phone's trial started 40 days ago.
+      await pool.query(`UPDATE device_trials SET first_seen_at = now() - interval '40 days'`);
+      const meB = (await request(http).get('/v1/me').set(authB()).expect(200)).body;
+      const famB = meB.families[0].id;
+      const childB = (await request(http).post(`/v1/families/${famB}/children`).set(authB()).send({ name: 'Trial kid', consent: { accepted: true, version: 'v1' } }).expect(201)).body;
+      const codeB = (await request(http).post(`/v1/children/${childB.id}/pairing-codes`).set(authB()).expect(201)).body.code;
+      await request(http).post('/device/v1/enroll').send({ pairingCode: codeB, device: { model: 'Trial phone', installId } }).expect(201);
+      const fam = (await request(http).get('/v1/admin/families?q=parent.b').set(authA()).expect(200)).body[0];
+      expect(fam.status).toBe('expired');
+    });
   });
 
   describe('usage reports', () => {
