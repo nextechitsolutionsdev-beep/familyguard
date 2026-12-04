@@ -29,6 +29,8 @@ ENV NODE_ENV=production \
     DOWNLOADS_DIR=/app/release
 # Google OAuth "Web application" client ID (public, not a secret; project familyguard-516615).
 # A GOOGLE_CLIENT_ID set in Dokploy's Environment tab overrides this.
+# Platform owner (sees the separate /admin site). Public contact email; can be overridden in Dokploy.
+ENV ADMIN_EMAILS=nextechitsolutions.dev@gmail.com
 ENV GOOGLE_CLIENT_ID=856200671362-fagm185e9s858ak16utomojc6i6mks6a.apps.googleusercontent.com
 WORKDIR /app
 COPY --from=build /app/apps/backend/package.json backend/package.json
