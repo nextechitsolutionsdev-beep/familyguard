@@ -9,7 +9,8 @@ import LoginPage from './pages/Login';
 import NotificationsPage from './pages/Notifications';
 import RegisterPage from './pages/Register';
 import SettingsPage from './pages/Settings';
-import AdminPage from './pages/Admin';
+import AdminApp from './components/AdminApp';
+import { useLocation } from 'react-router-dom';
 import LegalPage from './pages/Legal';
 import GetAppPage from './pages/GetApp';
 import WelcomePage, { rememberedParent } from './pages/Welcome';
@@ -17,7 +18,11 @@ import WelcomePage, { rememberedParent } from './pages/Welcome';
 export default function App() {
   const { me, loading } = useAuth();
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   if (loading) return <div className="center-screen">{t('common.loading')}</div>;
+
+  // The platform owner's dashboard is a separate site at /admin, outside the parent dashboard.
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return <AdminApp />;
 
   if (!me) {
     // The Android app already asked "parent or child" before opening the dashboard.
@@ -42,7 +47,6 @@ export default function App() {
         <Route path="/children/:childId/*" element={<ChildPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        {me.isAdmin && <Route path="/admin" element={<AdminPage />} />}
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route path="*" element={<Navigate to="/" replace />} />

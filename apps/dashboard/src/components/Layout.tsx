@@ -2,13 +2,11 @@ import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router-dom';
 import { api, tokens } from '../api';
-import { useAuth } from '../auth';
 import { usePolling } from '../usePolling';
 
 /** Icons always come with a text label: easier for non-technical and older parents. */
 export default function Layout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { me } = useAuth();
   const { data } = usePolling(() => api<{ unreadCount: number }>('GET', '/v1/notifications?limit=1'), 15_000);
   const unread = data?.unreadCount ?? 0;
 
@@ -16,7 +14,6 @@ export default function Layout({ children }: { children: ReactNode }) {
     { to: '/', icon: '🏠', label: t('common.home'), end: true },
     { to: '/notifications', icon: '🔔', label: t('common.notifications'), badge: unread },
     { to: '/settings', icon: '⚙️', label: t('common.settings') },
-    ...(me?.isAdmin ? [{ to: '/admin', icon: '📊', label: t('admin.nav') }] : []),
   ];
 
   // Router management lives in the Android app (a web page cannot talk to the home router).

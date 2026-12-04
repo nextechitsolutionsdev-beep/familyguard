@@ -342,3 +342,6 @@ button.tab.active { border-color: var(--primary); }
 .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; }
 .pill.ok { background: #e3f4ea; color: #157347; }
 .pill.warn { background: #fff1dc; color: #a35200; }
+
+/* Platform-owner admin site (/admin) */
+.admin-shell .auth-card { margin: 32px auto; }

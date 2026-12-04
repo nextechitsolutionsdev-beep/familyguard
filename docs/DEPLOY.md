@@ -29,7 +29,7 @@ Dokploy → same Project → **Create Service → Application**
   DATABASE_URL=<internal connection URL from step 1>
   JWT_SECRET=<64 random characters; generate e.g. with: openssl rand -hex 32>
   PUBLIC_URL=https://guard.example.com
-  ADMIN_EMAILS=<platform owner email(s), comma-separated: they see the /admin dashboard>
+  ADMIN_EMAILS=<platform owner email(s), comma-separated: they can open the separate admin site at /admin (not linked from the parent dashboard, not shown in the app)>
   GOOGLE_CLIENT_ID=<optional: Google OAuth "Web application" client ID; enables "Continue with Google">
   DEVICE_OFFLINE_MINUTES=30
   DEVICE_LONG_OFFLINE_HOURS=24

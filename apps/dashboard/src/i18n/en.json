@@ -313,7 +313,6 @@
     "nav": "Router"
   },
   "admin": {
-    "nav": "Admin",
     "title": "Admin dashboard",
     "tabs": {
       "overview": "Overview",
@@ -354,6 +353,11 @@
       "firmware": "Firmware",
       "status": "Status",
       "pageTitle": "Router page title"
-    }
+    },
+    "siteName": "FamilyGuard Admin",
+    "signInHint": "Platform owner only.",
+    "noAccessTitle": "No access",
+    "noAccess": "The account {{email}} is not an admin.",
+    "webOnly": "Open this page in a web browser."
   }
 }
