@@ -323,3 +323,4 @@ label.inline input { width: 110px; }
 .legal h2 { font-size: 1.15rem; margin: 8px 0 4px; }
 .legal p { margin: 0 0 6px; }
 .row.gap { display: flex; flex-wrap: wrap; gap: 10px; }
+.nav-button { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }

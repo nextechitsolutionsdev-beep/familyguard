@@ -308,5 +308,8 @@
     "howTo": "On {{name}}'s phone: open FamilyGuard → \"This is a child's phone\" → \"Sign in with Google\" → choose this account.",
     "change": "Change",
     "remove": "Remove account"
+  },
+  "router": {
+    "nav": "Router"
   }
 }

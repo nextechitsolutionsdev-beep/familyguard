@@ -16,6 +16,16 @@ export default function Layout({ children }: { children: ReactNode }) {
     { to: '/settings', icon: '⚙️', label: t('common.settings') },
   ];
 
+  // Router management lives in the Android app (a web page cannot talk to the home router).
+  const app = (window as any).FamilyGuardApp;
+  const routerButton = (cls: string) =>
+    app?.openRouter ? (
+      <button type="button" className={cls} onClick={() => app.openRouter()}>
+        <span aria-hidden className="nav-icon">📶</span>
+        <span>{t('router.nav')}</span>
+      </button>
+    ) : null;
+
   return (
     <div className="shell">
       <header className="topbar">
@@ -33,6 +43,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <span>{i.label}</span>
             </NavLink>
           ))}
+          {routerButton('nav-item nav-button')}
         </nav>
       </header>
       <main className="content">{children}</main>
@@ -47,6 +58,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <span>{i.label}</span>
           </NavLink>
         ))}
+        {routerButton('bottom-item nav-button')}
       </nav>
     </div>
   );

@@ -57,6 +57,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Parent mode > Router: manage the home router over the home Wi-Fi (local only). -->
+        <activity android:name=".router.RouterActivity" android:exported="false" />
+
         <!-- Parent mode: the parent dashboard inside the app (no monitoring of this phone). -->
         <activity
             android:name=".ui.ParentActivity"

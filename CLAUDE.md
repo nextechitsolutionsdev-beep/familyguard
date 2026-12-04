@@ -31,12 +31,13 @@ release/            built APK, served by the API at /download/FamilyGuard-Child.
 | Android ↔ live server contract test | start a server, then `scripts\test-device-contract.ps1 -Base http://localhost:8080` |
 | Test a server without touching the owner's | `cd apps\backend; $env:PORT=8090; node dist\main.js` (same DB) |
 
-Current test counts: backend 64, Android JVM 28 (incl. the live contract test), dashboard 3. Keep them green and add tests with every feature.
+Current test counts: backend 64, Android JVM 32 (incl. the live contract test), dashboard 3. Keep them green and add tests with every feature.
 
 ## Gotchas (each of these cost time before)
 - **Paths with spaces** (`Desktop\next web\...`) break `sdkmanager.bat` and are risky for PostgreSQL, which is why the tools are in `C:\FamilyGuardTools`. Pass SDK package names through `--package_file`: cmd.exe splits `platforms;android-35` at the semicolon.
 - **PowerShell 5.1**: native tools write to stderr, so scripts use `$ErrorActionPreference='Continue'` and check `$LASTEXITCODE`. Start `pg_ctl` with `Start-Process`, not `&` with redirection, or it hangs.
-- **Bash heredocs** in this environment sometimes break on quotes. Write patch scripts to a file and run them instead.
+- **Bash heredocs** in this environment sometimes break on quotes and **drop backslashes** (`\` becomes `\`). Write patch scripts to a file and run them; for a literal backslash in Python use `chr(92)`.
+- **Router module** (`android/.../router/`): local only. The parent's phone talks to the router on the home Wi-Fi; the router password stays on the phone (Keystore). `RouterAdapters.all` lists supported routers. Add an adapter **only after testing it on a real unit**. Plan: `docs/03-router-module-plan.md`.
 - **Android string resources**: escape `'` and `"` as `\'` and `\"`. In Arabic text, put a space after "و" before Latin words (`و YouTube`), or the bidi rendering garbles it.
 - **versionCode** increases on every build (minutes since 2026-01-01). Samsung refuses same-version reinstalls.
 - **Signing**: debug builds use the shared TEST key `apps/child-android/keys/team-debug.keystore` (password `android`), so any teammate's APK updates over the installed one. It is not a secret and **must never sign a Play release**.

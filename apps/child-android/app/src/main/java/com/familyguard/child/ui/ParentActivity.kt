@@ -131,6 +131,10 @@ class ParentActivity : AppCompatActivity() {
         @JavascriptInterface
         fun switchToChildMode() = runOnUiThread { this@ParentActivity.switchToChildMode() }
 
+        /** Router section (native screen: a web page cannot talk to the home router). */
+        @JavascriptInterface
+        fun openRouter() = runOnUiThread { startActivity(Intent(this@ParentActivity, com.familyguard.child.router.RouterActivity::class.java)) }
+
         /** Sign-in page > "Continue with Google". The client ID comes from our server (/v1/auth/options). */
         @JavascriptInterface
         fun googleSignIn(clientId: String) = runOnUiThread {
