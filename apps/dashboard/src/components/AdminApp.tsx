@@ -3,6 +3,7 @@ import { useAuth } from '../auth';
 import AdminPage from '../pages/Admin';
 import GoogleButton from './GoogleButton';
 import LanguageSwitch from './LanguageSwitch';
+import ThemeToggle from './ThemeToggle';
 
 /**
  * The platform owner's dashboard: a separate site at /admin with its own header and sign-in.
@@ -25,6 +26,7 @@ export default function AdminApp() {
           <span>{t('admin.siteName')}</span>
         </span>
         <div className="row gap">
+          <ThemeToggle />
           <LanguageSwitch compact />
           {me && (
             <button type="button" className="btn" onClick={() => void logout()}>

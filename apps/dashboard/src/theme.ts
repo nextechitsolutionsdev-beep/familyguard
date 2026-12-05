@@ -27,6 +27,7 @@ function paint() {
 
 export function setThemeChoice(choice: ThemeChoice) {
   localStorage.setItem(STORAGE_KEY, choice);
+  window.dispatchEvent(new Event('fg-theme'));
   paint();
   try {
     (window as any).FamilyGuardApp?.setTheme?.(choice);

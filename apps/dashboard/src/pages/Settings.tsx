@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth';
 import LanguageSwitch from '../components/LanguageSwitch';
@@ -12,6 +12,11 @@ export default function SettingsPage() {
   const { me, logout } = useAuth();
   const [size, setSize] = useState<TextSize>(getTextSize());
   const [theme, setTheme] = useState<ThemeChoice>(themeChoice());
+  useEffect(() => {
+    const sync = () => setTheme(themeChoice());
+    window.addEventListener('fg-theme', sync);
+    return () => window.removeEventListener('fg-theme', sync);
+  }, []);
 
   return (
     <div className="stack narrow-col">

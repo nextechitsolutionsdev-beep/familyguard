@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router-dom';
 import { api, tokens } from '../api';
 import { usePolling } from '../usePolling';
+import ThemeToggle from './ThemeToggle';
 
 /** Icons always come with a text label: easier for non-technical and older parents. */
 export default function Layout({ children }: { children: ReactNode }) {
@@ -45,6 +46,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           ))}
           {routerButton('nav-item nav-button')}
         </nav>
+        <ThemeToggle />
       </header>
       <main className="content">{children}</main>
       {/* Bottom bar on phones: big, thumb-friendly targets. */}
