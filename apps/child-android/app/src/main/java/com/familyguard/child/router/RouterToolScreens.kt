@@ -1,28 +1,31 @@
 package com.familyguard.child.router
 
-import android.content.Context
-import android.content.Intent
 import android.text.format.Formatter
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +33,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -38,10 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.compose.runtime.DisposableEffect
 import com.familyguard.child.Permissions
 import com.familyguard.child.R
-import com.familyguard.child.ui.FgColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,80 +52,73 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-internal enum class RouterTool(val icon: String, val title: Int, val desc: Int) {
-    SETTINGS("🛠️", R.string.tool_settings, R.string.tool_settings_desc),
-    DEVICES("📱", R.string.tool_devices, R.string.tool_devices_desc),
-    SPEED("🚀", R.string.tool_speed, R.string.tool_speed_desc),
-    PING("📡", R.string.tool_ping, R.string.tool_ping_desc),
-    USAGE("📊", R.string.tool_usage, R.string.tool_usage_desc),
-}
+internal enum class RouterTool { CONTROL, DEVICES, SPEED, PING, USAGE }
 
-/** The router's address: the one saved with the login, else the Wi-Fi gateway, else the most common one. */
-internal fun routerAddress(ctx: Context): String =
-    RouterVault(ctx).load()?.address ?: HomeNetwork.gateway(ctx)?.let { LanAddress.normalise(it) } ?: "http://192.168.1.1"
-
+/** Router section home: the router card on top, network tools below. */
 @Composable
-internal fun RouterMenu(onPick: (RouterTool) -> Unit, onClose: () -> Unit) {
+internal fun RouterHome(token: String?, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    var labConfirm by remember { mutableStateOf(false) }
-    fun openPage(lab: Boolean) = ctx.startActivity(
-        Intent(ctx, RouterPageActivity::class.java).putExtra(RouterPageActivity.EXTRA_ADDRESS, routerAddress(ctx)).putExtra(RouterPageActivity.EXTRA_LAB, lab),
-    )
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        TextButton(onClose) { Text("→ " + stringResource(R.string.back), fontSize = 16.sp) }
-        Text("📶 " + stringResource(R.string.router_title), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextMain)
-        MenuCard(RouterTool.SETTINGS.icon, stringResource(R.string.tool_settings), stringResource(R.string.tool_settings_desc)) { onPick(RouterTool.SETTINGS) }
-        MenuCard("🌐", stringResource(R.string.tool_page), stringResource(R.string.tool_page_desc)) { openPage(false) }
-        listOf(RouterTool.DEVICES, RouterTool.USAGE, RouterTool.SPEED, RouterTool.PING).forEach { t ->
-            MenuCard(t.icon, stringResource(t.title), stringResource(t.desc)) { onPick(t) }
-        }
-        MenuCard("🧪", stringResource(R.string.tool_lab), stringResource(R.string.tool_lab_desc)) { labConfirm = true }
-        Small(stringResource(R.string.router_privacy))
+    val vault = remember { RouterVault(ctx) }
+    var tool by remember { mutableStateOf<RouterTool?>(null) }
+    var conn by remember { mutableStateOf<Conn>(Conn.Searching) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var manual by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(attempt) {
+        conn = Conn.Searching
+        conn = withContext(Dispatchers.IO) { detectRouter(ctx, vault, manual, token) }
     }
-    if (labConfirm) {
-        AlertDialog(
-            onDismissRequest = { labConfirm = false },
-            title = { Text(stringResource(R.string.tool_lab)) },
-            text = { Text(stringResource(R.string.router_lab_explain), fontSize = 16.sp, lineHeight = 23.sp) },
-            confirmButton = { TextButton({ labConfirm = false; openPage(true) }) { Text(stringResource(R.string.router_lab_start)) } },
-            dismissButton = { TextButton({ labConfirm = false }) { Text(stringResource(R.string.role_switch_no)) } },
-        )
-    }
-}
+    val retry: (String?) -> Unit = { manual = it; attempt++ }
 
-@Composable
-private fun MenuCard(icon: String, title: String, desc: String, onClick: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = FgColors.card),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-    ) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(icon, fontSize = 34.sp, modifier = Modifier.width(56.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextMain)
-                Text(desc, fontSize = 14.sp, color = TextMuted, lineHeight = 20.sp)
+    AnimatedContent(tool, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tool") { t ->
+        when (t) {
+            null -> HomeMenu(conn, onPick = { tool = it }, onClose = onClose)
+            RouterTool.CONTROL -> RouterControl(conn, onConn = { conn = it }, onRetry = retry, onBack = { tool = null })
+            else -> {
+                BackHandler { tool = null }
+                Screen(stringResource(toolTitle(t)), onBack = { tool = null }) {
+                    when (t) {
+                        RouterTool.DEVICES -> NetworkDevicesTool()
+                        RouterTool.SPEED -> SpeedTestTool()
+                        RouterTool.PING -> PingTool()
+                        RouterTool.USAGE -> DataUsageTool()
+                        else -> Unit
+                    }
+                }
             }
         }
     }
 }
 
+private fun toolTitle(t: RouterTool) = when (t) {
+    RouterTool.CONTROL -> R.string.rc_router
+    RouterTool.DEVICES -> R.string.tool_devices
+    RouterTool.SPEED -> R.string.tool_speed
+    RouterTool.PING -> R.string.tool_ping
+    RouterTool.USAGE -> R.string.tool_usage
+}
+
 @Composable
-internal fun ToolFrame(tool: RouterTool, onBack: () -> Unit, content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        TextButton(onBack) { Text("→ " + stringResource(R.string.back), fontSize = 16.sp) }
-        Text(tool.icon + " " + stringResource(tool.title), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = TextMain)
-        content()
+private fun HomeMenu(conn: Conn, onPick: (RouterTool) -> Unit, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    Screen(stringResource(R.string.rc_network), onBack = onClose) {
+        val found = conn as? Conn.Found
+        RouterHeroCard(found?.link, found?.signedIn == true, searching = conn is Conn.Searching, notOnWifi = conn is Conn.NotOnWifi) { onPick(RouterTool.CONTROL) }
+        val tiles = listOf(
+            Triple(RouterTool.SPEED, FgIcons.SPEED, listOf(RC.cyan, RC.blue)),
+            Triple(RouterTool.PING, FgIcons.PING, listOf(RC.violet, RC.blue)),
+            Triple(RouterTool.DEVICES, FgIcons.DEVICES, listOf(RC.green, Color(0xFF0EA5E9))),
+            Triple(RouterTool.USAGE, FgIcons.DATA, listOf(RC.amber, Color(0xFFF97316))),
+        )
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (t, icon, colors) -> ToolTile(icon, colors, stringResource(toolTitle(t)), Modifier.weight(1f)) { onPick(t) } }
+            }
+        }
+        Text(stringResource(R.string.rc_privacy_short), color = RC.muted, fontSize = 12.sp)
     }
 }
 
-// ---------- Network devices ----------
+// ---------- Devices on the Wi-Fi (scan) ----------
 
 @Composable
 internal fun NetworkDevicesTool() {
@@ -132,7 +128,7 @@ internal fun NetworkDevicesTool() {
     var progress by remember { mutableStateOf(0f) }
     var running by remember { mutableStateOf(false) }
     fun start() {
-        if (!HomeNetwork.onLocalNetwork(ctx)) { hosts = emptyList(); return }
+        if (!HomeNetwork.onLocalNetwork(ctx)) return
         running = true
         progress = 0f
         scope.launch {
@@ -141,32 +137,32 @@ internal fun NetworkDevicesTool() {
         }
     }
     LaunchedEffect(Unit) { start() }
+    if (!HomeNetwork.onLocalNetwork(ctx)) return Banner(stringResource(R.string.rc_not_on_wifi), ok = false)
 
-    if (!HomeNetwork.onLocalNetwork(ctx)) {
-        Card2(WarnSoft) { Body(stringResource(R.string.router_not_on_wifi), TextMain) }
-        return
-    }
-    Body(stringResource(R.string.devices_hint))
-    if (running) {
-        Body(stringResource(R.string.devices_scanning))
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-    }
+    if (running) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)), color = RC.cyan, trackColor = RC.surface2)
     hosts?.let { list ->
-        Text(stringResource(R.string.devices_found, list.size), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextMain)
+        Text(stringResource(R.string.devices_found, list.size), color = RC.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         list.forEach { h ->
-            Card2 {
-                val label = when {
-                    h.isRouter -> "📶 " + stringResource(R.string.devices_router)
-                    h.isThisPhone -> "📱 " + stringResource(R.string.devices_this_phone)
-                    else -> "💻 " + (h.name ?: stringResource(R.string.router_unnamed))
+            Surface {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(if (h.isRouter) FgIcons.ROUTER else FgIcons.DEVICES, if (h.isRouter) listOf(RC.cyan, RC.blue) else if (h.isThisPhone) listOf(RC.green, RC.cyan) else listOf(RC.surface2, RC.line), 40)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when {
+                                h.isRouter -> stringResource(R.string.devices_router)
+                                h.isThisPhone -> stringResource(R.string.devices_this_phone)
+                                else -> h.name ?: stringResource(R.string.router_unnamed)
+                            },
+                            color = RC.text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        )
+                        Text(h.ip, color = RC.muted, fontSize = 13.sp)
+                    }
                 }
-                Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextMain)
-                Small(listOfNotNull(h.ip, h.name?.takeIf { h.isRouter || h.isThisPhone }).joinToString(" · "))
             }
         }
-        Small(stringResource(R.string.devices_mac_note))
     }
-    if (!running) Big("🔄 " + stringResource(R.string.devices_rescan)) { start() }
+    if (!running) PrimaryButton(stringResource(R.string.devices_rescan)) { start() }
 }
 
 // ---------- Speed test ----------
@@ -177,18 +173,19 @@ internal fun SpeedTestTool() {
     var phase by remember { mutableIntStateOf(0) } // 0 idle, 1 ping, 2 down, 3 up, 4 done
     var down by remember { mutableStateOf<Double?>(null) }
     var up by remember { mutableStateOf<Double?>(null) }
-    var ping by remember { mutableStateOf<LatencyStats?>(null) }
-    var live by remember { mutableStateOf(0.0) }
+    var ping by remember { mutableStateOf<Int?>(null) }
+    var live by remember { mutableDoubleStateOf(0.0) }
     var error by remember { mutableStateOf(false) }
 
     fun run() {
-        error = false; down = null; up = null; ping = null
+        error = false; down = null; up = null; ping = null; live = 0.0
         scope.launch {
             try {
                 phase = 1
-                ping = PingTester.run(PingTester.Target("Cloudflare", "speed.cloudflare.com"), 5)
+                ping = PingTester.run(PingTester.gateway, 5).avgMs
                 phase = 2
                 down = SpeedTester.download { live = it }
+                live = 0.0
                 phase = 3
                 up = SpeedTester.upload { live = it }
                 phase = 4
@@ -199,35 +196,38 @@ internal fun SpeedTestTool() {
         }
     }
 
-    Body(stringResource(R.string.speed_hint))
-    if (phase in 1..3) {
-        Card2 {
-            Body(stringResource(when (phase) { 1 -> R.string.speed_measuring_ping; 2 -> R.string.speed_measuring_down; else -> R.string.speed_measuring_up }), TextMain, bold = true)
-            if (phase > 1) Text(Speed.format(live) + " Mbps", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Primary)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
+    val label = stringResource(
+        when (phase) {
+            1 -> R.string.speed_ping
+            2 -> R.string.speed_download
+            3 -> R.string.speed_upload
+            else -> R.string.speed_download
+        },
+    )
+    SpeedGauge(if (phase in 2..3) live else down ?: 0.0, label)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Stat(FgIcons.PING, stringResource(R.string.speed_ping), ping?.let { "$it" }, "ms", phase == 1, Modifier.weight(1f))
+        Stat(FgIcons.DOWN, stringResource(R.string.speed_download), down?.let { Speed.format(it) }, "Mbps", phase == 2, Modifier.weight(1f))
+        Stat(FgIcons.UP, stringResource(R.string.speed_upload), up?.let { Speed.format(it) }, "Mbps", phase == 3, Modifier.weight(1f))
     }
-    if (down != null || up != null || ping != null) {
-        Card2(OkSoft) {
-            down?.let { Result("⬇️ " + stringResource(R.string.speed_download), Speed.format(it) + " Mbps") }
-            up?.let { Result("⬆️ " + stringResource(R.string.speed_upload), Speed.format(it) + " Mbps") }
-            ping?.avgMs?.let { Result("⏱️ " + stringResource(R.string.speed_ping), "$it ms") }
-        }
-    }
-    if (error) Card2(WarnSoft) { Body(stringResource(R.string.speed_error), TextMain) }
-    if (phase == 0 || phase == 4) Big(stringResource(if (phase == 4) R.string.speed_again else R.string.speed_start)) { run() }
-    Small(stringResource(R.string.speed_note))
+    if (error) Banner(stringResource(R.string.speed_error), ok = false)
+    if (phase == 0 || phase == 4) PrimaryButton(stringResource(if (phase == 4) R.string.speed_again else R.string.speed_start)) { run() }
 }
 
 @Composable
-private fun Result(label: String, value: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 18.sp, color = TextMain, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextMain)
+private fun Stat(icon: String, label: String, value: String?, unit: String, active: Boolean, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(if (active) RC.cyan.copy(alpha = 0.12f) else RC.surface).padding(vertical = 14.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        RIcon(icon, if (active) RC.cyan else RC.muted, 20)
+        Text(label, color = RC.muted, fontSize = 12.sp)
+        Text(value ?: "—", color = RC.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(unit, color = RC.muted, fontSize = 11.sp)
     }
 }
 
-// ---------- Ping test ----------
+// ---------- Ping ----------
 
 @Composable
 internal fun PingTool() {
@@ -238,31 +238,51 @@ internal fun PingTool() {
         running = true
         results = emptyMap()
         scope.launch {
-            for (t in PingTester.targets) results = results + (t.label to PingTester.run(t))
+            for (t in PingTester.targets) results = results + (t.id to PingTester.run(t))
             running = false
         }
     }
     LaunchedEffect(Unit) { run() }
-    Body(stringResource(R.string.ping_hint))
     PingTester.targets.forEach { t ->
-        val r = results[t.label]
-        Card2(if (r == null) FgColors.card else if (r.quality == LatencyStats.Quality.GOOD || r.quality == LatencyStats.Quality.OK) OkSoft else WarnSoft) {
+        val r = results[t.id]
+        Surface {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t.label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextMain, modifier = Modifier.weight(1f))
-                Text(r?.avgMs?.let { "$it ms" } ?: if (r == null) "…" else "✕", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextMain)
-            }
-            r?.let {
-                Small(stringResource(R.string.ping_detail, it.minMs ?: 0, it.maxMs ?: 0, it.jitterMs ?: 0, it.lossPercent))
-                Small(stringResource(when (it.quality) {
-                    LatencyStats.Quality.GOOD -> R.string.ping_good
-                    LatencyStats.Quality.OK -> R.string.ping_ok
-                    LatencyStats.Quality.WEAK -> R.string.ping_weak
-                    LatencyStats.Quality.BAD -> R.string.ping_bad
-                }))
+                BrandMark(t.id)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t.label, color = RC.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    r?.let { Text(qualityText(it.quality), color = qualityColor(it.quality), fontSize = 13.sp) }
+                }
+                if (r == null) {
+                    Text("…", color = RC.muted, fontSize = 20.sp)
+                } else {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(r.avgMs?.let { "$it" } ?: "✕", color = RC.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("ms", color = RC.muted, fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    SignalBars(r.quality)
+                }
             }
         }
     }
-    if (!running) Big("🔄 " + stringResource(R.string.speed_again)) { run() }
+    if (!running) PrimaryButton(stringResource(R.string.speed_again)) { run() }
+}
+
+@Composable
+private fun qualityText(q: LatencyStats.Quality) = stringResource(
+    when (q) {
+        LatencyStats.Quality.GOOD -> R.string.ping_good
+        LatencyStats.Quality.OK -> R.string.ping_ok
+        LatencyStats.Quality.WEAK -> R.string.ping_weak
+        LatencyStats.Quality.BAD -> R.string.ping_bad
+    },
+)
+
+private fun qualityColor(q: LatencyStats.Quality) = when (q) {
+    LatencyStats.Quality.GOOD, LatencyStats.Quality.OK -> RC.green
+    LatencyStats.Quality.WEAK -> RC.amber
+    LatencyStats.Quality.BAD -> RC.red
 }
 
 // ---------- This phone's data usage ----------
@@ -293,34 +313,45 @@ internal fun DataUsageTool() {
     }
 
     if (!allowed) {
-        Card2(WarnSoft) { Body(stringResource(R.string.usage_need_access), TextMain) }
-        Big(stringResource(R.string.usage_grant)) { ctx.startActivity(Permissions.usageAccessIntent()) }
+        Banner(stringResource(R.string.usage_need_access), ok = false)
+        PrimaryButton(stringResource(R.string.usage_grant)) { ctx.startActivity(Permissions.usageAccessIntent()) }
         return
     }
     fun fmt(b: Long) = Formatter.formatShortFileSize(ctx, b)
-    @Composable
-    fun Totals(title: String, t: PhoneDataUsage.Totals?) {
-        Card2 {
-            Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextMain)
-            if (t == null) Body("…") else {
-                Result("📶 Wi-Fi", fmt(t.wifiBytes))
-                Result("📱 " + stringResource(R.string.usage_mobile), fmt(t.mobileBytes))
-            }
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        UsageCard(stringResource(R.string.usage_today), today, ::fmt, Modifier.weight(1f))
+        UsageCard(stringResource(R.string.usage_month), month, ::fmt, Modifier.weight(1f))
     }
-    Body(stringResource(R.string.usage_hint))
-    Totals(stringResource(R.string.usage_today), today)
-    Totals(stringResource(R.string.usage_month), month)
     if (days.isNotEmpty()) {
-        Card2 {
-            Text(stringResource(R.string.usage_last7), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextMain)
+        Surface {
+            Text(stringResource(R.string.usage_last7), color = RC.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             val df = SimpleDateFormat("EEE d/M", Locale.getDefault())
+            val max = days.maxOf { it.totals.wifiBytes + it.totals.mobileBytes }.coerceAtLeast(1)
             days.forEach { d ->
-                Row {
-                    Text(df.format(Date(d.startMillis)), fontSize = 15.sp, color = TextMain, modifier = Modifier.weight(1f))
-                    Text("Wi-Fi " + fmt(d.totals.wifiBytes) + "  ·  " + stringResource(R.string.usage_mobile) + " " + fmt(d.totals.mobileBytes), fontSize = 15.sp, color = TextMuted)
+                val total = d.totals.wifiBytes + d.totals.mobileBytes
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(df.format(Date(d.startMillis)), color = RC.muted, fontSize = 13.sp, modifier = Modifier.width(72.dp))
+                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(RC.surface2)) {
+                        Box(Modifier.fillMaxWidth((total.toFloat() / max).coerceIn(0.02f, 1f)).height(10.dp).clip(RoundedCornerShape(5.dp)).background(RC.accent))
+                    }
+                    Text(fmt(total), color = RC.text, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp).width(70.dp))
                 }
             }
         }
     }
 }
+
+@Composable
+private fun UsageCard(title: String, t: PhoneDataUsage.Totals?, fmt: (Long) -> String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(RC.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = RC.muted, fontSize = 13.sp)
+        Text(t?.let { fmt(it.wifiBytes + it.mobileBytes) } ?: "…", color = RC.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        t?.let {
+            Row(verticalAlignment = Alignment.CenterVertically) { RIcon(FgIcons.WIFI, RC.cyan, 14); Spacer(Modifier.width(6.dp)); Text(fmt(it.wifiBytes), color = RC.muted, fontSize = 12.sp) }
+            Row(verticalAlignment = Alignment.CenterVertically) { RIcon(FgIcons.DATA, RC.amber, 14); Spacer(Modifier.width(6.dp)); Text(fmt(it.mobileBytes), color = RC.muted, fontSize = 12.sp) }
+        }
+    }
+}
+
+@Suppress("unused")
+private val keep = Modifier.fillMaxSize().size(0.dp)

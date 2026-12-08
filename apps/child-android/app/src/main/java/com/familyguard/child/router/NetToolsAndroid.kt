@@ -78,20 +78,24 @@ object LanScanner {
     }
 }
 
-/** Ping test without special permissions: times a TCP connection to well-known servers. */
+/** Ping test without special permissions: times a TCP connection to the service's servers. */
 object PingTester {
-    data class Target(val label: String, val host: String, val port: Int = 443)
+    data class Target(val id: String, val label: String, val host: String, val port: Int = 443)
 
+    /** What a normal family cares about. PUBG Mobile is estimated with the Middle East cloud region (UAE) its servers run near. */
     val targets = listOf(
-        Target("Google", "www.google.com"),
-        Target("Cloudflare", "1.1.1.1"),
-        Target("Facebook", "www.facebook.com"),
-        Target("YouTube", "www.youtube.com"),
-        Target("Microsoft", "www.microsoft.com"),
+        Target("facebook", "Facebook", "www.facebook.com"),
+        Target("youtube", "YouTube", "www.youtube.com"),
+        Target("messenger", "Messenger", "www.messenger.com"),
+        Target("pubg", "PUBG Mobile", "ec2.me-central-1.amazonaws.com"),
     )
+
+    val gateway = Target("google_dns", "Google", "8.8.8.8")
 
     suspend fun run(target: Target, samples: Int = 6): LatencyStats = withContext(Dispatchers.IO) {
         val addr = runCatching { InetAddress.getByName(target.host) }.getOrNull() ?: return@withContext LatencyStats.of(List(samples) { null })
+        // First connection warms up DNS / routing; it is not counted.
+        runCatching { Socket().use { s -> s.connect(InetSocketAddress(addr, target.port), 2000) } }
         val results = (1..samples).map {
             val t0 = System.nanoTime()
             val ok = runCatching { Socket().use { s -> s.connect(InetSocketAddress(addr, target.port), 2000) } }.isSuccess
@@ -101,53 +105,89 @@ object PingTester {
     }
 }
 
-/** Internet speed test using Cloudflare's public speed-test endpoints. */
+/**
+ * Multi-stream speed test. Download: 4 parallel streams of 25 MB pieces from Cloudflare's speed servers
+ * (bigger single requests are refused), with public test-file servers as backup. Upload: 4 parallel streams.
+ */
 object SpeedTester {
-    private val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).writeTimeout(15, TimeUnit.SECONDS).build()
-    private const val BASE = "https://speed.cloudflare.com"
+    private val client = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
+    private const val STREAMS = 4
+    private val downloadSources = listOf(
+        "https://speed.cloudflare.com/__down?bytes=25000000",
+        "https://proof.ovh.net/files/100Mb.dat",
+        "https://fsn1-speed.hetzner.com/100MB.bin",
+    )
 
-    /** Downloads for up to [maxMillis]; returns Mbps. [onLive] gets the running speed. */
-    suspend fun download(maxMillis: Long = 10_000, onLive: (Double) -> Unit): Double = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url("$BASE/__down?bytes=200000000").build()
-        val t0 = System.currentTimeMillis()
-        var bytes = 0L
-        client.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) throw java.io.IOException("HTTP ${res.code}")
-            val src = res.body!!.byteStream()
-            val buf = ByteArray(64 * 1024)
-            var lastReport = t0
-            while (true) {
-                val n = src.read(buf)
-                if (n < 0) break
-                bytes += n
-                val now = System.currentTimeMillis()
-                if (now - lastReport > 300) { onLive(Speed.mbps(bytes, now - t0)); lastReport = now }
-                if (now - t0 > maxMillis) break
-            }
+    /** Returns Mbps; [onLive] gets the running speed about 4 times a second. */
+    suspend fun download(maxMillis: Long = 8_000, onLive: (Double) -> Unit): Double = withContext(Dispatchers.IO) {
+        for (source in downloadSources) {
+            val result = runCatching { measure(maxMillis, onLive) { counter, deadline -> downloadStream(source, counter, deadline) } }.getOrNull()
+            if (result != null && result > 0.05) return@withContext result
         }
-        Speed.mbps(bytes, System.currentTimeMillis() - t0)
+        throw java.io.IOException("download failed")
     }
 
-    /** Uploads for up to [maxMillis]; returns Mbps. */
-    suspend fun upload(maxMillis: Long = 10_000, onLive: (Double) -> Unit): Double = withContext(Dispatchers.IO) {
+    suspend fun upload(maxMillis: Long = 8_000, onLive: (Double) -> Unit): Double = withContext(Dispatchers.IO) {
+        val r = measure(maxMillis, onLive) { counter, deadline -> uploadStream(counter, deadline) }
+        if (r <= 0.05) throw java.io.IOException("upload failed")
+        r
+    }
+
+    private suspend fun measure(maxMillis: Long, onLive: (Double) -> Unit, stream: (java.util.concurrent.atomic.AtomicLong, Long) -> Unit): Double = coroutineScope {
+        val counter = java.util.concurrent.atomic.AtomicLong(0)
         val t0 = System.currentTimeMillis()
-        var sent = 0L
-        val chunk = ByteArray(64 * 1024)
-        val body = object : RequestBody() {
-            override fun contentType() = "application/octet-stream".toMediaType()
-            override fun writeTo(sink: BufferedSink) {
-                var lastReport = t0
-                while (System.currentTimeMillis() - t0 < maxMillis && sent < 100_000_000) {
-                    sink.write(chunk)
-                    sink.flush()
-                    sent += chunk.size
-                    val now = System.currentTimeMillis()
-                    if (now - lastReport > 300) { onLive(Speed.mbps(sent, now - t0)); lastReport = now }
+        val deadline = t0 + maxMillis
+        val jobs = (1..STREAMS).map { async(Dispatchers.IO) { runCatching { stream(counter, deadline) } } }
+        // Skip the first second (connection start-up) for a fairer number.
+        var warmBytes = -1L
+        var warmAt = 0L
+        while (System.currentTimeMillis() < deadline && jobs.any { it.isActive }) {
+            kotlinx.coroutines.delay(250)
+            val now = System.currentTimeMillis()
+            if (warmBytes < 0 && now - t0 >= 1000) { warmBytes = counter.get(); warmAt = now }
+            if (warmBytes >= 0 && now > warmAt) onLive(Speed.mbps(counter.get() - warmBytes, now - warmAt))
+            else onLive(Speed.mbps(counter.get(), now - t0))
+        }
+        jobs.forEach { it.cancel() }
+        val end = System.currentTimeMillis()
+        if (warmBytes >= 0 && end - warmAt > 500) Speed.mbps(counter.get() - warmBytes, end - warmAt) else Speed.mbps(counter.get(), end - t0)
+    }
+
+    private fun downloadStream(url: String, counter: java.util.concurrent.atomic.AtomicLong, deadline: Long) {
+        val buf = ByteArray(64 * 1024)
+        while (System.currentTimeMillis() < deadline) {
+            client.newCall(Request.Builder().url(url).header("Cache-Control", "no-cache").build()).execute().use { res ->
+                if (!res.isSuccessful) throw java.io.IOException("HTTP ${res.code}")
+                val src = res.body!!.byteStream()
+                while (System.currentTimeMillis() < deadline) {
+                    val n = src.read(buf)
+                    if (n < 0) break
+                    counter.addAndGet(n.toLong())
                 }
             }
         }
-        runCatching { client.newCall(Request.Builder().url("$BASE/__up").post(body).build()).execute().close() }
-        Speed.mbps(sent, System.currentTimeMillis() - t0)
+    }
+
+    private fun uploadStream(counter: java.util.concurrent.atomic.AtomicLong, deadline: Long) {
+        val chunk = ByteArray(64 * 1024) { (it % 251).toByte() }
+        while (System.currentTimeMillis() < deadline) {
+            val body = object : RequestBody() {
+                override fun contentType() = "application/octet-stream".toMediaType()
+                override fun contentLength() = 5L * 1024 * 1024
+                override fun writeTo(sink: BufferedSink) {
+                    var left = contentLength()
+                    while (left > 0) {
+                        val n = minOf(left, chunk.size.toLong()).toInt()
+                        sink.write(chunk, 0, n)
+                        left -= n
+                        counter.addAndGet(n.toLong())
+                        if (System.currentTimeMillis() >= deadline) throw java.io.IOException("time up")
+                    }
+                }
+            }
+            client.newCall(Request.Builder().url("https://speed.cloudflare.com/__up").post(body).build()).execute().close()
+        }
     }
 }
 

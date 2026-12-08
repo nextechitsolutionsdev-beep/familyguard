@@ -3,7 +3,6 @@ package com.familyguard.child
 import com.familyguard.child.router.DnsPresets
 import com.familyguard.child.router.Fingerprint
 import com.familyguard.child.router.LatencyStats
-import com.familyguard.child.router.Redactor
 import com.familyguard.child.router.RouterPageJs
 import com.familyguard.child.router.RouterProbe
 import com.familyguard.child.router.Speed
@@ -58,16 +57,6 @@ class NetToolsTest {
         assertEquals("\"${bs}u000a\"", jsString("\n"))
         val js = RouterPageJs.fillLogin("admin", "p\"); alert(1); (\"")
         assertFalse(js.contains("p\"); alert"))
-    }
-
-    @Test
-    fun redactorRemovesThePasswordInCommonEncodings() {
-        val pw = "S3cret+pw"
-        val text = "user=admin&pass=$pw&enc=S3cret%2Bpw&b64=UzNjcmV0K3B3"
-        val out = Redactor.redact(text, listOf(pw))
-        assertFalse(out.contains("S3cret"))
-        assertFalse(out.contains("UzNjcmV0K3B3"))
-        assertTrue(out.contains("user=admin"))
     }
 
     @Test

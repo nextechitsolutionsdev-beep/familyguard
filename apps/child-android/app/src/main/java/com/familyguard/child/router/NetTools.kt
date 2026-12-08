@@ -1,11 +1,8 @@
 package com.familyguard.child.router
 
-import java.net.URLEncoder
-import java.util.Base64
 
 /*
- * Pure-Kotlin helpers for the Router section tools (network scan, ping, speed test, router page,
- * Router Lab capture). Unit-tested; the Android code that uses them is in NetToolsAndroid.kt.
+ * Pure-Kotlin helpers for the Router section tools (network scan, ping, speed test, router page). Unit-tested; the Android code that uses them is in NetToolsAndroid.kt.
  */
 
 /** A JavaScript / JSON string literal for [s] (quotes, backslashes, control and line-separator characters escaped). */
@@ -130,21 +127,4 @@ object RouterPageJs {
           return filled;
         })(${jsString(username)}, ${jsString(password)});
     """.trimIndent()
-}
-
-/** Removes the router password (and its common encodings) from captured traffic before it is shared. */
-object Redactor {
-    fun redact(text: String, secrets: List<String>): String {
-        var out = text
-        for (s in secrets.filter { it.length >= 3 }) {
-            val forms = linkedSetOf(
-                s,
-                URLEncoder.encode(s, "UTF-8"),
-                Base64.getEncoder().encodeToString(s.toByteArray()),
-                jsString(s).removeSurrounding("\""),
-            )
-            for (f in forms.sortedByDescending { it.length }) out = out.replace(f, "***")
-        }
-        return out
-    }
 }

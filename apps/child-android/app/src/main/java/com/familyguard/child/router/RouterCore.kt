@@ -78,7 +78,7 @@ data class HttpResult(val status: Int, val body: String, val headers: Map<String
 
 object RouterAdapters {
     /** Supported routers. Each adapter is added only after it has been tested on a real unit. */
-    val all: List<RouterAdapter> = listOf()
+    val all: List<RouterAdapter> = listOf(RealtekBoaAdapter)
 
     fun find(probe: RouterProbe): RouterIdentity? =
         all.firstNotNullOfOrNull { runCatching { it.recognise(probe) }.getOrNull() } ?: Fingerprint.guess(probe)
