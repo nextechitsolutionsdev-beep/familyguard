@@ -78,7 +78,9 @@ class OkRouterSession(override val baseUrl: String) : RouterSession {
 
     /** Loads the router's start page and recognises it. */
     fun probe(): RouterProbe {
-        val res = get("/")
+        var res = get("/")
+        // Many routers answer "/" with a tiny page that jumps to the real login page by script or meta refresh.
+        Fingerprint.softRedirect(res.body)?.let { path -> runCatching { get(path) }.getOrNull()?.takeIf { it.status in 200..299 }?.let { res = it } }
         return RouterProbe(res.status, res.headers["server"]?.firstOrNull(), Fingerprint.titleOf(res.body), res.body, baseUrl)
     }
 }

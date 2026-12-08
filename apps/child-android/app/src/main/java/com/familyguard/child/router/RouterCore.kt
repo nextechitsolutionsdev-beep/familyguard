@@ -7,7 +7,20 @@ package com.familyguard.child.router
  */
 
 /** What a router can do through FamilyGuard. A screen is shown only if its feature is supported. */
-enum class RouterFeature { DEVICES, BLOCK, WIFI, DNS, LINE_INFO, REBOOT, SPEED_LIMIT, SCHEDULE }
+enum class RouterFeature { DEVICES, BLOCK, WIFI, WIFI_HIDE, MAX_CLIENTS, TX_POWER, DNS, LINE_INFO, REBOOT, SPEED_LIMIT, SCHEDULE }
+
+/** Wi-Fi settings as the router reports them. Null = this router does not expose it. */
+data class WifiSettings(
+    val ssid: String,
+    val password: String?,
+    val hidden: Boolean?,
+    val enabled: Boolean?,
+    val maxClients: Int?,
+    val band: String? = null, // "2.4GHz" | "5GHz" | null (single radio)
+)
+
+/** DNS servers the router gives to devices. */
+data class RouterDns(val primary: String?, val secondary: String?, val automatic: Boolean)
 
 /** A device seen by the router (phone, laptop, TV, ...). */
 data class NetDevice(
@@ -45,6 +58,13 @@ interface RouterAdapter {
     fun devices(session: RouterSession): List<NetDevice> = throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
     fun setBlocked(session: RouterSession, device: NetDevice, blocked: Boolean): Unit = throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
     fun reboot(session: RouterSession): Unit = throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
+    fun wifi(session: RouterSession): List<WifiSettings> = throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
+    /** Changing the Wi-Fi name/password disconnects every device, this phone included: the screen warns first. */
+    fun setWifi(session: RouterSession, settings: WifiSettings): Unit = throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
+    fun dns(session: RouterSession): RouterDns = throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
+    fun setDns(session: RouterSession, dns: RouterDns): Unit = throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
+    /** Limits the internet speed of the whole home (kbps), or removes the limit (null). */
+    fun setSpeedLimit(session: RouterSession, downKbps: Int?, upKbps: Int?): Unit = throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
 }
 
 /** Minimal HTTP abstraction so adapters can be unit-tested with recorded responses. */
@@ -89,11 +109,12 @@ object Fingerprint {
         "asus" to "ASUS",
         "xiaomi" to "Xiaomi",
         "mercusys" to "Mercusys",
+        "dwr-" to "D-Link",
     )
 
     /** Model names seen on Egyptian ISP routers (helps the message; not a support claim). */
     private val models = Regex(
-        """\b(DG8045|HG630\s?V2|HG633|HG531\s?V1|HG532[a-z]?|DN8245V|EG8145V5|HG8245[A-Z0-9]*|H188A|H168N|H108N|H268A|VN020-F3|TD-W\d{4}|VR\d{3,4}|VMG\d{4}|ND300|Archer\s?[A-Z]+\d+)\b""",
+        """\b(DG8045|HG630\s?V2|HG633|HG531\s?V1|HG532[a-z]?|DN8245V|EG8145V5|HG8245[A-Z0-9]*|H188A|H168N|H108N|H268A|VN020-F3|TD-W\d{4}|VR\d{3,4}|VMG\d{4}|ND300|DWR-M?\d{3,4}[A-Z]?|Archer\s?[A-Z]+\d+)\b""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -103,6 +124,28 @@ object Fingerprint {
         val model = models.find(listOfNotNull(probe.title, probe.body.take(20_000)).joinToString(" "))?.value?.uppercase()?.replace(Regex("\\s+"), " ")
         if (vendor == null && model == null) return null
         return RouterIdentity(vendor ?: "?", model, firmware = null, adapterId = null)
+    }
+
+    /** Path of a script / meta-refresh jump in a tiny start page ("/login.html"), or null. Same router only. */
+    fun softRedirect(html: String): String? {
+        if (html.length > 6000) return null
+        val patterns = listOf(
+            Regex("""http-equiv=["']?refresh["']?[^>]*content=["']?[^"'>]*url=([^"'>\s]+)""", RegexOption.IGNORE_CASE),
+            Regex("""(?:window\.|document\.|top\.)?location(?:\.href)?\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+            Regex("""location\.replace\(\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+        )
+        val target = patterns.firstNotNullOfOrNull { it.find(html)?.groupValues?.get(1) }?.trim() ?: return null
+        val path = when {
+            target.startsWith("http://") || target.startsWith("https://") -> {
+                val rest = target.substringAfter("://")
+                if (!LanAddress.isPrivate(rest.substringBefore('/').substringBefore(':'))) return null
+                "/" + rest.substringAfter('/', "")
+            }
+            target.startsWith("/") -> target
+            target.startsWith("javascript:", ignoreCase = true) -> return null
+            else -> "/" + target.removePrefix("./")
+        }
+        return path.takeIf { it != "/" && it.length < 200 }
     }
 
     fun titleOf(html: String): String? =

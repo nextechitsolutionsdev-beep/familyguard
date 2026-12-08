@@ -59,6 +59,14 @@
 
         <!-- Parent mode > Router: manage the home router over the home Wi-Fi (local only). -->
         <activity android:name=".router.RouterActivity" android:exported="false" />
+        <activity android:name=".router.RouterPageActivity" android:exported="false" android:configChanges="orientation|screenSize" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Parent mode: the parent dashboard inside the app (no monitoring of this phone). -->
         <activity

@@ -3,7 +3,6 @@ package com.familyguard.child.router
 import com.familyguard.child.ui.FgColors
 import com.familyguard.child.ui.FamilyGuardTheme
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -54,14 +53,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Primary get() = FgColors.primary
-private val Bg get() = FgColors.bg
-private val TextMain get() = FgColors.text
-private val TextMuted get() = FgColors.muted
-private val OkSoft get() = FgColors.okSoft
-private val Ok get() = FgColors.ok
-private val WarnSoft get() = FgColors.warnSoft
-private val Danger get() = FgColors.danger
+internal val Primary get() = FgColors.primary
+internal val Bg get() = FgColors.bg
+internal val TextMain get() = FgColors.text
+internal val TextMuted get() = FgColors.muted
+internal val OkSoft get() = FgColors.okSoft
+internal val Ok get() = FgColors.ok
+internal val WarnSoft get() = FgColors.warnSoft
+internal val Danger get() = FgColors.danger
 
 /**
  * "Router" section of parent mode: manage the home router while on the home Wi-Fi.
@@ -77,7 +76,7 @@ class RouterActivity : AppCompatActivity() {
         val token = intent.getStringExtra(EXTRA_TOKEN)?.takeIf { it.isNotBlank() }
         setContent {
             FamilyGuardTheme {
-                Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) { RouterScreen(token, onClose = { finish() }) }
+                Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) { RouterHome(token, onClose = { finish() }) }
             }
         }
     }
@@ -90,6 +89,21 @@ private sealed interface Stage {
     data class Unsupported(val address: String, val identity: RouterIdentity?) : Stage
     data class Login(val address: String, val identity: RouterIdentity, val adapter: RouterAdapter) : Stage
     data class Ready(val address: String, val identity: RouterIdentity, val adapter: RouterAdapter, val session: OkRouterSession) : Stage
+}
+
+/** Router section start screen: one card per tool (like a toolbox). */
+@Composable
+private fun RouterHome(token: String?, onClose: () -> Unit) {
+    var tool by remember { mutableStateOf<RouterTool?>(null) }
+    androidx.activity.compose.BackHandler(enabled = tool != null) { tool = null }
+    when (tool) {
+        null -> RouterMenu(onPick = { tool = it }, onClose = onClose)
+        RouterTool.SETTINGS -> RouterScreen(token, onClose = { tool = null })
+        RouterTool.DEVICES -> ToolFrame(RouterTool.DEVICES, { tool = null }) { NetworkDevicesTool() }
+        RouterTool.SPEED -> ToolFrame(RouterTool.SPEED, { tool = null }) { SpeedTestTool() }
+        RouterTool.PING -> ToolFrame(RouterTool.PING, { tool = null }) { PingTool() }
+        RouterTool.USAGE -> ToolFrame(RouterTool.USAGE, { tool = null }) { DataUsageTool() }
+    }
 }
 
 @Composable
@@ -131,7 +145,7 @@ private fun RouterScreen(token: String?, onClose: () -> Unit) {
                     Body(describe(s.identity, stringResource(R.string.router_unknown_model)), TextMain, bold = true)
                 }
                 Card2(WarnSoft) { Body(stringResource(R.string.router_unsupported), TextMain) }
-                OutlinedButton({ ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.address))) }, Modifier.fillMaxWidth().height(54.dp)) {
+                OutlinedButton({ ctx.startActivity(Intent(ctx, RouterPageActivity::class.java).putExtra(RouterPageActivity.EXTRA_ADDRESS, s.address)) }, Modifier.fillMaxWidth().height(54.dp)) {
                     Text(stringResource(R.string.router_open_page), fontSize = 17.sp)
                 }
                 AddressField(manualAddress) { manualAddress = it }
@@ -298,21 +312,21 @@ private fun AddressField(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun Card2(color: Color = FgColors.card, content: @Composable () -> Unit) {
+internal fun Card2(color: Color = FgColors.card, content: @Composable () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = color), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
 
 @Composable
-private fun Body(text: String, color: Color = TextMuted, bold: Boolean = false) =
+internal fun Body(text: String, color: Color = TextMuted, bold: Boolean = false) =
     Text(text, fontSize = 18.sp, color = color, lineHeight = 27.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
 @Composable
-private fun Small(text: String) = Text(text, fontSize = 14.sp, color = TextMuted, lineHeight = 20.sp)
+internal fun Small(text: String) = Text(text, fontSize = 14.sp, color = TextMuted, lineHeight = 20.sp)
 
 @Composable
-private fun Big(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun Big(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Button(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(16.dp)) {
         Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
