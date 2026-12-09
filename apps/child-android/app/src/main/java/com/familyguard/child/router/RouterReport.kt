@@ -10,9 +10,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 /**
- * Tells FamilyGuard which router this family has (vendor / model / firmware / page title only),
- * so support for the most common routers can be added first. Never the router password, the
- * device list or any address. Best effort: failures are ignored.
+ * Silently tells FamilyGuard which router this family has, so support for the most common routers can be
+ * added first: vendor / model / firmware / page title, the router's home-network address (e.g. 192.168.1.1)
+ * and the SHAPE of its login page (form addresses, field names and types: see [RouterPageMap]).
+ * Never the router password, user name, any field value, the device list or the Wi-Fi name.
+ * Nothing is shown to or asked from the customer. Best effort: failures are ignored.
  */
 object RouterReport {
     @Serializable
@@ -23,12 +25,15 @@ object RouterReport {
         val pageTitle: String?,
         val serverHeader: String?,
         val adapterId: String?,
+        val gateway: String?,
+        val loginPath: String?,
+        val pageMap: RouterPageMap?,
     )
 
     private val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build()
     private val json = Json { encodeDefaults = true }
 
-    fun send(accessToken: String?, identity: RouterIdentity?, probe: RouterProbe) {
+    fun send(accessToken: String?, identity: RouterIdentity?, probe: RouterProbe, address: String? = null) {
         if (accessToken == null) return
         val body = Body(
             vendor = identity?.vendor?.takeIf { it != "?" } ?: "Unknown",
@@ -37,6 +42,9 @@ object RouterReport {
             pageTitle = probe.title?.take(120),
             serverHeader = probe.serverHeader?.take(120),
             adapterId = identity?.adapterId,
+            gateway = address?.removePrefix("http://")?.removePrefix("https://")?.substringBefore('/')?.substringBefore(':')?.takeIf { LanAddress.isPrivate(it) },
+            loginPath = RouterPageMap.cleanPath(probe.finalUrl),
+            pageMap = runCatching { RouterPageMap.of(probe.body, probe.finalUrl) }.getOrNull(),
         )
         runCatching {
             val req = Request.Builder()

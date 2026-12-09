@@ -221,4 +221,13 @@ Server: %1$s</string>
     <string name="rc_reboot_confirm">Restart the router now? Internet stops for about a minute.</string>
     <string name="rc_rebooting">Restarting… back in about a minute</string>
     <string name="rc_privacy_short">The router login stays on this phone.</string>
+    <string name="rc_cut">Cut internet</string>
+    <string name="rc_restore">Restore internet</string>
+    <string name="rc_cut_state">Cut off</string>
+    <string name="rc_cut_confirm">Cut the internet for %1$s?</string>
+    <string name="rc_edit_login">Edit router login</string>
+    <string name="rc_login_changed">The saved password no longer works. Type the new one.</string>
+    <string name="rc_saved_login">Saved</string>
+    <string name="rc_show_password">Show password</string>
+    <string name="rc_hide_password">Hide password</string>
 </resources>

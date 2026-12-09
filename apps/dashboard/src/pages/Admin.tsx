@@ -14,6 +14,7 @@ interface Stats {
   devices: { total: number; onlineNow: number; last24h: number; last7d: number };
   signups: { today: number; last7d: number; last30d: number; daily: { day: string; signups: number }[] };
   familiesWithRouterReport: number;
+  routerModelsNeedSupport: number;
   subscriptions: { trial: number; active: number; expired: number; trialEnding7d: number };
   price: { monthly: number; currency: string } | null;
   monthlyRevenue: number | null;
@@ -42,6 +43,23 @@ interface RouterModel {
   firmwares: string | null;
   lastSeenAt: string;
 }
+interface PageMap {
+  forms: { action: string; method: string; fields: { name: string; type: string }[] }[];
+  paths: string[];
+}
+interface RouterNeed {
+  vendor: string;
+  model: string | null;
+  families: number;
+  opens: number;
+  firmwares: string | null;
+  gateways: string | null;
+  pageTitle: string | null;
+  serverHeader: string | null;
+  loginPath: string | null;
+  pageMap: PageMap | null;
+  lastSeenAt: string;
+}
 interface RouterRecent {
   email: string;
   vendor: string;
@@ -59,7 +77,7 @@ export default function AdminPage() {
   const [q, setQ] = useState('');
   const { data: stats, refresh: refreshStats } = usePolling(() => api<Stats>('GET', '/v1/admin/stats'), 30_000);
   const { data: families, refresh: refreshFamilies } = usePolling(() => api<FamilyRow[]>('GET', `/v1/admin/families?q=${encodeURIComponent(q)}`), 60_000, [q]);
-  const { data: routers } = usePolling(() => api<{ models: RouterModel[]; recent: RouterRecent[] }>('GET', '/v1/admin/routers'), 60_000);
+  const { data: routers } = usePolling(() => api<{ needSupport: RouterNeed[]; models: RouterModel[]; recent: RouterRecent[] }>('GET', '/v1/admin/routers'), 60_000);
 
   const ui = useUi();
   const money = (n: number, cur: string) => `${n.toLocaleString()} ${cur}`;
@@ -100,6 +118,7 @@ export default function AdminPage() {
             <Tile icon="✅" value={stats.devices.last24h} label={t('admin.active24h')} sub={t('admin.active7d', { n: stats.devices.last7d })} />
             <Tile icon="🆕" value={stats.signups.today} label={t('admin.signupsToday')} sub={t('admin.signupsMore', { w: stats.signups.last7d, m: stats.signups.last30d })} />
             <Tile icon="📶" value={stats.familiesWithRouterReport} label={t('admin.routerFamilies')} />
+            <Tile icon="🧩" value={stats.routerModelsNeedSupport} label={t('admin.need.tile')} />
           </div>
           <h2>{t('admin.sub.title')}</h2>
           <div className="admin-tiles">
@@ -181,6 +200,16 @@ export default function AdminPage() {
       {tab === 'routers' && routers && (
         <>
           <section className="card">
+            <h2>🧩 {t('admin.need.title')}</h2>
+            <p className="muted small">{t('admin.need.hint')}</p>
+            {routers.needSupport.length === 0 && <p className="muted">{t('admin.none')}</p>}
+            <div className="stack">
+              {routers.needSupport.map((m) => (
+                <NeedRow key={`${m.vendor}|${m.model}`} m={m} />
+              ))}
+            </div>
+          </section>
+          <section className="card">
             <h2>{t('admin.routerModels')}</h2>
             <p className="muted small">{t('admin.routerHint')}</p>
             <div className="table-wrap">
@@ -237,6 +266,47 @@ export default function AdminPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** One router model that no adapter handles yet, with the shape of its login page to build one from. */
+function NeedRow({ m }: { m: RouterNeed }) {
+  const { t } = useTranslation();
+  const ui = useUi();
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(m, null, 2));
+      ui.toast(t('admin.need.copied'));
+    } catch {
+      ui.toast(t('admin.need.copyFailed'), 'error');
+    }
+  }
+  return (
+    <details className="need-row">
+      <summary>
+        <span dir="ltr" className="need-name">{m.vendor} {m.model ?? '?'}</span>
+        <span className="pill warn">{t('admin.need.homes', { n: m.families })}</span>
+        <span className="muted small">{t('admin.need.opens', { n: m.opens })} · {formatRelative(m.lastSeenAt)}</span>
+      </summary>
+      <div className="need-body" dir="ltr">
+        <dl>
+          <dt>{t('admin.col.firmware')}</dt><dd>{m.firmwares ?? '—'}</dd>
+          <dt>{t('admin.need.gateway')}</dt><dd>{m.gateways ?? '—'}</dd>
+          <dt>{t('admin.col.pageTitle')}</dt><dd>{m.pageTitle ?? '—'}</dd>
+          <dt>{t('admin.need.server')}</dt><dd>{m.serverHeader ?? '—'}</dd>
+          <dt>{t('admin.need.loginPath')}</dt><dd>{m.loginPath ?? '—'}</dd>
+        </dl>
+        {m.pageMap?.forms.map((f, i) => (
+          <div key={i} className="small">
+            <b>{f.method.toUpperCase()} {f.action || '(same page)'}</b>
+            <div className="muted">{f.fields.map((x) => `${x.name}:${x.type}`).join('  ·  ') || '—'}</div>
+          </div>
+        ))}
+        {!!m.pageMap?.paths.length && <div className="muted small need-paths">{m.pageMap.paths.join('  ')}</div>}
+        {!m.pageMap && <p className="muted small">{t('admin.need.noMap')}</p>}
+        <button className="btn small-btn" onClick={() => void copy()}>📋 {t('admin.need.copy')}</button>
+      </div>
+    </details>
   );
 }
 

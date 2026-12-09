@@ -56,7 +56,9 @@ export class AdminController {
          (SELECT count(*) FROM users WHERE id IN (${REAL_USERS}) AND created_at >= date_trunc('day', now() AT TIME ZONE 'Africa/Cairo') AT TIME ZONE 'Africa/Cairo')::int AS signups_today,
          (SELECT count(*) FROM users WHERE id IN (${REAL_USERS}) AND created_at > now() - interval '7 days')::int AS signups_7d,
          (SELECT count(*) FROM users WHERE id IN (${REAL_USERS}) AND created_at > now() - interval '30 days')::int AS signups_30d,
-         (SELECT count(DISTINCT family_id) FROM router_reports WHERE family_id IN (${REAL_FAMILIES}))::int AS families_with_router_report`,
+         (SELECT count(DISTINCT family_id) FROM router_reports WHERE family_id IN (${REAL_FAMILIES}))::int AS families_with_router_report,
+         (SELECT count(*) FROM (SELECT 1 FROM router_reports WHERE family_id IN (${REAL_FAMILIES})
+             GROUP BY vendor, model HAVING NOT bool_or(supported)) x)::int AS router_models_need_support`,
       [ONLINE_WINDOW_SECONDS],
     );
     const daily = await this.db.query(
@@ -88,6 +90,7 @@ export class AdminController {
       devices: { total: r.devices, onlineNow: r.devices_online, last24h: r.devices_24h, last7d: r.devices_7d },
       signups: { today: r.signups_today, last7d: r.signups_7d, last30d: r.signups_30d, daily: daily.rows },
       familiesWithRouterReport: r.families_with_router_report,
+      routerModelsNeedSupport: r.router_models_need_support,
     };
   }
 
@@ -174,7 +177,37 @@ export class AdminController {
         WHERE r.family_id IN (${REAL_FAMILIES})
         ORDER BY r.last_seen_at DESC LIMIT 200`,
     );
+    // Models no adapter handles yet, most homes first, with the latest page shape to build an adapter from.
+    const needSupport = await this.db.query(
+      `SELECT g.vendor, g.model, g.families, g.opens, g.firmwares, g.gateways, g.last_seen_at,
+              l.page_title, l.server_header, l.login_path, l.page_map
+         FROM (SELECT vendor, model, count(DISTINCT family_id)::int AS families, sum(times_opened)::int AS opens,
+                      string_agg(DISTINCT NULLIF(firmware, ''), ', ') AS firmwares,
+                      string_agg(DISTINCT gateway, ', ') AS gateways, max(last_seen_at) AS last_seen_at
+                 FROM router_reports
+                WHERE family_id IN (${REAL_FAMILIES})
+                GROUP BY vendor, model
+               HAVING NOT bool_or(supported)) g
+         JOIN LATERAL (SELECT page_title, server_header, login_path, page_map FROM router_reports r
+                        WHERE r.vendor = g.vendor AND r.model = g.model AND r.family_id IN (${REAL_FAMILIES})
+                        ORDER BY (r.page_map IS NULL), r.last_seen_at DESC LIMIT 1) l ON true
+        ORDER BY g.families DESC, g.last_seen_at DESC
+        LIMIT 200`,
+    );
     return {
+      needSupport: needSupport.rows.map((m) => ({
+        vendor: m.vendor,
+        model: m.model || null,
+        families: m.families,
+        opens: m.opens,
+        firmwares: m.firmwares,
+        gateways: m.gateways,
+        pageTitle: m.page_title,
+        serverHeader: m.server_header,
+        loginPath: m.login_path,
+        pageMap: m.page_map,
+        lastSeenAt: new Date(m.last_seen_at).toISOString(),
+      })),
       models: models.rows.map((m) => ({
         vendor: m.vendor,
         model: m.model || null,

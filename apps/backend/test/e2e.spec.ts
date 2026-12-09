@@ -551,6 +551,31 @@ describeDb('FamilyGuard API (e2e)', () => {
       expect(res.body.recent[0]).toMatchObject({ email: 'parent.b@example.com', model: 'HG630 V2' });
     });
 
+    it('reports the shape of an unsupported router page silently; the owner sees it under "needs support"', async () => {
+      const pageMap = {
+        forms: [{ action: '/cgi-bin/login.cgi', method: 'post', fields: [{ name: 'Username', type: 'text' }, { name: 'Password', type: 'password' }] }],
+        paths: ['/index.asp', '/js/util.js'],
+      };
+      const report = { vendor: 'ZTE', model: 'H188A', firmware: 'V6.0.10', gateway: '192.168.1.1', loginPath: '/', pageMap };
+      await request(http).post('/v1/router-reports').set(authB()).send(report).expect(204);
+      // No room for values: an extra "value" key is refused, and a public address is dropped.
+      const withValue = { ...pageMap, forms: [{ ...pageMap.forms[0], fields: [{ name: 'Password', type: 'password', value: 'secret' }] }] };
+      await request(http).post('/v1/router-reports').set(authB()).send({ ...report, pageMap: withValue }).expect(400);
+      await request(http).post('/v1/router-reports').set(authB()).send({ ...report, model: 'F670L', gateway: '8.8.8.8' }).expect(204);
+      // A supported model does not appear in the list.
+      await request(http).post('/v1/router-reports').set(authB()).send({ vendor: 'D-Link', model: 'DWR-M920', adapterId: 'realtek-boa' }).expect(204);
+
+      await request(http).get('/v1/admin/routers').set(authB()).expect(404);
+      const res = await request(http).get('/v1/admin/routers').set(authA()).expect(200);
+      const zte = res.body.needSupport.find((m: any) => m.model === 'H188A');
+      expect(zte).toMatchObject({ vendor: 'ZTE', families: 1, gateways: '192.168.1.1', loginPath: '/', pageMap });
+      expect(res.body.needSupport.find((m: any) => m.model === 'F670L').gateways).toBeNull();
+      expect(res.body.needSupport.find((m: any) => m.model === 'DWR-M920')).toBeUndefined();
+      expect(JSON.stringify(res.body)).not.toContain('secret');
+      const stats = await request(http).get('/v1/admin/stats').set(authA()).expect(200);
+      expect(stats.body.routerModelsNeedSupport).toBeGreaterThanOrEqual(3);
+    });
+
     it('new families start a 30-day trial; the owner sees trial and paid counts and estimated income', async () => {
       const before = await request(http).get('/v1/admin/stats').set(authA()).expect(200);
       expect(before.body.subscriptions.trial).toBeGreaterThanOrEqual(2);

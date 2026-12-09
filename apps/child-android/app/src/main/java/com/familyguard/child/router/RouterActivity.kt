@@ -106,7 +106,7 @@ internal sealed interface Conn {
     data object Searching : Conn
     data object NotOnWifi : Conn
     data object NotFound : Conn
-    data class Found(val link: RouterLink, val signedIn: Boolean) : Conn
+    data class Found(val link: RouterLink, val signedIn: Boolean, val loginRejected: Boolean = false) : Conn
 }
 
 /** The router we talk to, with automatic re-login when its session has expired. */
@@ -151,11 +151,13 @@ internal fun detectRouter(ctx: Context, vault: RouterVault, manual: String?, tok
         val probe = runCatching { session.probe() }.getOrNull() ?: continue
         val identity = RouterAdapters.find(probe) ?: Fingerprint.guess(probe)
         val adapter = RouterAdapters.byId(identity?.adapterId)
-        runCatching { RouterReport.send(token, identity, probe) }
+        Thread { runCatching { RouterReport.send(token, identity, probe, address) } }.start()
         val link = RouterLink(address, identity, adapter, session, vault)
         val saved = link.saved()
-        val signedIn = saved != null && adapter != null && runCatching { adapter.login(session, saved.username, saved.password) }.isSuccess
-        return Conn.Found(link, signedIn)
+        // Automatic sign-in with the login saved on this phone.
+        val attempt = if (saved != null && adapter != null) runCatching { adapter.login(session, saved.username, saved.password) } else null
+        val rejected = (attempt?.exceptionOrNull() as? RouterException)?.code == RouterException.Code.BAD_CREDENTIALS
+        return Conn.Found(link, signedIn = attempt?.isSuccess == true, loginRejected = rejected)
     }
     return Conn.NotFound
 }
@@ -169,7 +171,8 @@ internal enum class Panel { WIFI, DEVICES, DNS, SPEED_LIMIT, REBOOT }
 @Composable
 internal fun RouterControl(conn: Conn, onConn: (Conn) -> Unit, onRetry: (String?) -> Unit, onBack: () -> Unit) {
     var panel by remember { mutableStateOf<Panel?>(null) }
-    BackHandler { if (panel != null) panel = null else onBack() }
+    var editLogin by remember { mutableStateOf(false) }
+    BackHandler { if (panel != null) panel = null else if (editLogin) editLogin = false else onBack() }
     val found = conn as? Conn.Found
     Screen(
         title = panel?.let { stringResource(panelTitle(it)) } ?: found?.link?.name ?: stringResource(R.string.rc_router),
@@ -182,11 +185,12 @@ internal fun RouterControl(conn: Conn, onConn: (Conn) -> Unit, onRetry: (String?
                 PrimaryButton(stringResource(R.string.parent_retry)) { onRetry(null) }
             }
             conn is Conn.NotFound -> AddressEntry(onRetry)
-            found != null && found.link.saved() == null -> LoginPanel(found.link) { onConn(Conn.Found(found.link, it)) }
+            found != null && (found.link.saved() == null || found.loginRejected || editLogin) ->
+                LoginPanel(found.link, rejected = found.loginRejected) { editLogin = false; onConn(Conn.Found(found.link, it)) }
             found != null -> AnimatedContent(panel, transitionSpec = { (slideInHorizontally { it / 6 } + fadeIn()) togetherWith fadeOut() }, label = "panel") { p ->
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     when (p) {
-                        null -> ControlGrid(found, onPick = { panel = it }, onForget = { RouterVault(it).clear(); onRetry(null) })
+                        null -> ControlGrid(found, onPick = { panel = it }, onEditLogin = { editLogin = true })
                         Panel.WIFI -> WifiPanel(found.link)
                         Panel.DEVICES -> RouterDevicesPanel(found.link)
                         Panel.DNS -> DnsPanel(found.link)
@@ -242,27 +246,38 @@ private fun AddressEntry(onRetry: (String?) -> Unit) {
 
 @Composable
 internal fun Field(value: String, onChange: (String) -> Unit, label: String, placeholder: String? = null, type: KeyboardType = KeyboardType.Text, password: Boolean = false) {
+    var show by remember { mutableStateOf(false) }
     OutlinedTextField(
         value, onChange, label = { Text(label) }, placeholder = placeholder?.let { { Text(it) } }, singleLine = true,
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else type),
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (password && !show) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        trailingIcon = if (!password) null else {
+            {
+                val cd = stringResource(if (show) R.string.rc_hide_password else R.string.rc_show_password)
+                androidx.compose.material3.IconButton({ show = !show }) {
+                    androidx.compose.material3.Icon(FgIcons.get(if (show) FgIcons.HIDE else FgIcons.EYE), contentDescription = cd, tint = RC.muted)
+                }
+            }
+        },
         textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr, color = RC.text),
     )
 }
 
 /** First time only: the router login is typed once and kept encrypted on this phone. */
 @Composable
-private fun LoginPanel(link: RouterLink, onSignedIn: (Boolean) -> Unit) {
+private fun LoginPanel(link: RouterLink, rejected: Boolean, onSignedIn: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var user by remember { mutableStateOf(link.adapter?.defaultUsername ?: "admin") }
-    var pass by remember { mutableStateOf("") }
+    val saved = remember { link.saved() }
+    var user by remember { mutableStateOf(saved?.username ?: link.adapter?.defaultUsername ?: "admin") }
+    var pass by remember { mutableStateOf(saved?.password ?: "") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val texts = errorTexts()
     RouterHeroCard(link, signedIn = false)
-    Text(stringResource(R.string.rc_need_login), color = RC.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    Text(stringResource(if (saved != null) R.string.rc_edit_login else R.string.rc_need_login), color = RC.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    if (rejected && error == null) Banner(stringResource(R.string.rc_login_changed), ok = false)
     Field(user, { user = it.trim() }, stringResource(R.string.router_username))
     Field(pass, { pass = it }, stringResource(R.string.router_password), password = true)
     error?.let { Banner(it, ok = false) }
@@ -297,7 +312,8 @@ internal fun RouterHeroCard(link: RouterLink?, signedIn: Boolean, searching: Boo
                 searching -> CircularProgressIndicator(color = RC.cyan, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                 notOnWifi -> Pill(stringResource(R.string.rc_offline), RC.red)
                 link == null -> Pill(stringResource(R.string.rc_offline), RC.amber)
-                signedIn || link.saved() != null -> Pill(stringResource(R.string.rc_connected), RC.green)
+                signedIn -> Pill(stringResource(R.string.rc_connected), RC.green)
+                link.saved() != null && link.adapter == null -> Pill(stringResource(R.string.rc_saved_login), RC.cyan)
                 else -> Pill(stringResource(R.string.rc_sign_in_short), RC.amber)
             }
         }
@@ -305,8 +321,7 @@ internal fun RouterHeroCard(link: RouterLink?, signedIn: Boolean, searching: Boo
 }
 
 @Composable
-private fun ControlGrid(found: Conn.Found, onPick: (Panel) -> Unit, onForget: (Context) -> Unit) {
-    val ctx = LocalContext.current
+private fun ControlGrid(found: Conn.Found, onPick: (Panel) -> Unit, onEditLogin: () -> Unit) {
     RouterHeroCard(found.link, found.signedIn)
     val tiles = listOf(
         Triple(Panel.WIFI, FgIcons.WIFI, listOf(RC.cyan, RC.blue)),
@@ -321,7 +336,7 @@ private fun ControlGrid(found: Conn.Found, onPick: (Panel) -> Unit, onForget: (C
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     }
-    TextButton({ onForget(ctx) }) { Text(stringResource(R.string.router_forget), color = RC.muted, fontSize = 14.sp) }
+    TextButton(onEditLogin) { RIcon(FgIcons.KEY, RC.cyan, 18); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.rc_edit_login), color = RC.cyan, fontSize = 15.sp) }
 }
 
 /** Runs router work in the background and keeps the result for the screen. */
@@ -422,10 +437,12 @@ private fun WifiPanel(link: RouterLink) {
 
 @Composable
 private fun RouterDevicesPanel(link: RouterLink) {
-    if (!link.supports(RouterFeature.DEVICES)) return NotAvailable(link)
+    // Routers we cannot read yet: list what is on the Wi-Fi (scan), with no buttons that could not work.
+    if (!link.supports(RouterFeature.DEVICES)) return NetworkDevicesTool()
     val a = rememberAction()
     var devices by remember { mutableStateOf<List<NetDevice>?>(null) }
     var confirm by remember { mutableStateOf<NetDevice?>(null) }
+    var busyMac by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     val texts = errorTexts()
     LaunchedEffect(refresh) {
@@ -433,9 +450,13 @@ private fun RouterDevicesPanel(link: RouterLink) {
             .onSuccess { list -> devices = list.sortedWith(compareBy({ !it.blocked }, { !it.online }, { it.name ?: it.mac })) }
             .onFailure { a.result = false to texts(it) }
     }
-    val blockedText = stringResource(R.string.rc_done)
-    val apply = launcher<List<NetDevice>>(a, blockedText) { devices = it }
-    ActionResult(a, link)
+    val apply = launcher<List<NetDevice>>(a, stringResource(R.string.rc_done)) { devices = it }
+    // Cut / restore: the router is asked in the background, then read again to confirm the new state.
+    fun setCut(d: NetDevice, cut: Boolean) {
+        busyMac = d.mac
+        apply { link.run { ad, s -> ad.setBlocked(s, d, cut); ad.devices(s) } }
+    }
+    a.result?.let { (ok, text) -> Banner(text, ok) }
     val list = devices
     if (list == null) { if (a.result == null) Searching(); return }
     list.forEach { d ->
@@ -445,15 +466,20 @@ private fun RouterDevicesPanel(link: RouterLink) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(d.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.router_unnamed), color = RC.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    if (d.blocked) Text(stringResource(R.string.rc_cut_state), color = RC.red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(listOfNotNull(d.ip, d.mac).joinToString(" · "), color = RC.muted, fontSize = 12.sp)
                 }
                 if (link.supports(RouterFeature.BLOCK)) {
-                    val label = stringResource(if (d.blocked) R.string.router_unblock else R.string.router_block)
-                    Text(label, color = if (d.blocked) RC.green else RC.red, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(CircleShape).background((if (d.blocked) RC.green else RC.red).copy(alpha = 0.14f))
-                            .clickable(enabled = !a.busy) {
-                                if (d.blocked) apply { link.run { ad, s -> ad.setBlocked(s, d, false); ad.devices(s) } } else confirm = d
-                            }.padding(horizontal = 14.dp, vertical = 8.dp))
+                    val c = if (d.blocked) RC.green else RC.red
+                    Box(
+                        Modifier.clip(CircleShape).background(c.copy(alpha = 0.14f))
+                            .clickable(enabled = !a.busy) { if (d.blocked) setCut(d, false) else confirm = d }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (a.busy && busyMac == d.mac) CircularProgressIndicator(color = c, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        else Text(stringResource(if (d.blocked) R.string.rc_restore else R.string.rc_cut), color = c, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -463,8 +489,8 @@ private fun RouterDevicesPanel(link: RouterLink) {
     confirm?.let { d ->
         AlertDialog(
             onDismissRequest = { confirm = null }, containerColor = RC.surface,
-            text = { Text(stringResource(R.string.router_block_confirm, d.name ?: d.mac), color = RC.text, fontSize = 17.sp) },
-            confirmButton = { TextButton({ confirm = null; apply { link.run { ad, s -> ad.setBlocked(s, d, true); ad.devices(s) } } }) { Text(stringResource(R.string.router_block), color = RC.red) } },
+            text = { Text(stringResource(R.string.rc_cut_confirm, d.name ?: d.mac), color = RC.text, fontSize = 17.sp) },
+            confirmButton = { TextButton({ confirm = null; setCut(d, true) }) { Text(stringResource(R.string.rc_cut), color = RC.red) } },
             dismissButton = { TextButton({ confirm = null }) { Text(stringResource(R.string.role_switch_no), color = RC.muted) } },
         )
     }

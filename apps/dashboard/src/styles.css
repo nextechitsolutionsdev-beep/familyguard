@@ -392,3 +392,13 @@ button.tab.active { border-color: var(--primary); }
 }
 .theme-toggle:hover { background: var(--primary-soft); }
 @media (max-width: 420px) { .theme-toggle-text { display: none; } }
+
+/* Admin: router models that need support */
+.need-row { border: 1px solid var(--line, #e5e7eb); border-radius: 14px; padding: 10px 14px; }
+.need-row summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; cursor: pointer; }
+.need-name { font-weight: 700; }
+.need-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; text-align: left; }
+.need-body dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+.need-body dt { color: var(--muted, #6b7280); }
+.need-body dd { margin: 0; word-break: break-all; }
+.need-paths { word-break: break-all; }

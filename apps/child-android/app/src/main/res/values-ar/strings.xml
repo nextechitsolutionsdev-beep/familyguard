@@ -214,4 +214,13 @@
     <string name="rc_reboot_confirm">نعيد تشغيل الراوتر دلوقتي؟ النت هيقف حوالي دقيقة.</string>
     <string name="rc_rebooting">بيعيد التشغيل… هيرجع خلال دقيقة</string>
     <string name="rc_privacy_short">بيانات الراوتر بتفضل على الموبايل ده بس.</string>
+    <string name="rc_cut">اقطع النت</string>
+    <string name="rc_restore">رجّع النت</string>
+    <string name="rc_cut_state">مفصول</string>
+    <string name="rc_cut_confirm">نقطع النت عن %1$s؟</string>
+    <string name="rc_edit_login">تعديل بيانات دخول الراوتر</string>
+    <string name="rc_login_changed">الباسورد المحفوظ مبقاش شغال. اكتب الجديد.</string>
+    <string name="rc_saved_login">محفوظ</string>
+    <string name="rc_show_password">إظهار الباسورد</string>
+    <string name="rc_hide_password">إخفاء الباسورد</string>
 </resources>

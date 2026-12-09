@@ -384,6 +384,20 @@
       "cancel": "Cancel",
       "confirmAdd": "Mark \"{{name}}\" as paid for {{n}} more month(s)?",
       "confirmCancel": "Cancel the subscription of \"{{name}}\"?"
+    },
+    "need": {
+      "tile": "Router models needing support",
+      "title": "New router models that need support",
+      "hint": "Sent silently by the app when a customer opens the Router section (no password or personal data). Most common first: build these first. Open a model to see the shape of its login page.",
+      "homes": "{{n}} homes",
+      "opens": "opened {{n}} times",
+      "gateway": "Router address",
+      "server": "Server",
+      "loginPath": "Login page",
+      "copy": "Copy details (for the developer)",
+      "copied": "Copied ✓",
+      "copyFailed": "Could not copy",
+      "noMap": "No page shape yet for this model (comes from app 0.10.0)."
     }
   }
 }
