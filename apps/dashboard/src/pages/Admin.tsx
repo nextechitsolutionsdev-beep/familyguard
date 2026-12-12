@@ -34,6 +34,9 @@ interface FamilyRow {
   trialEndsAt: string;
   subscribedUntil: string | null;
 }
+interface AdminMap {
+  pages: { path: string; forms: PageMap['forms'] }[];
+}
 interface RouterModel {
   vendor: string;
   model: string | null;
@@ -41,6 +44,10 @@ interface RouterModel {
   opens: number;
   supported: boolean;
   firmwares: string | null;
+  gateway: string | null;
+  loginPath: string | null;
+  pageMap: PageMap | null;
+  adminMap: AdminMap | null;
   lastSeenAt: string;
 }
 interface PageMap {
@@ -58,6 +65,7 @@ interface RouterNeed {
   serverHeader: string | null;
   loginPath: string | null;
   pageMap: PageMap | null;
+  adminMap: AdminMap | null;
   lastSeenAt: string;
 }
 interface RouterRecent {
@@ -221,6 +229,7 @@ export default function AdminPage() {
                     <th>{t('admin.col.opens')}</th>
                     <th>{t('admin.col.firmware')}</th>
                     <th>{t('admin.col.status')}</th>
+                    <th>{t('admin.need.pages')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -231,6 +240,13 @@ export default function AdminPage() {
                       <td>{m.opens}</td>
                       <td dir="ltr" className="small">{m.firmwares ?? '—'}</td>
                       <td>{m.supported ? <span className="pill ok">{t('admin.supported')}</span> : <span className="pill warn">{t('admin.notSupported')}</span>}</td>
+                      <td>
+                        {m.adminMap || m.pageMap ? (
+                          <CopyButton data={m} label={m.adminMap ? t('admin.need.pagesN', { n: m.adminMap.pages.length }) : t('admin.need.copyShort')} />
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -270,17 +286,27 @@ export default function AdminPage() {
 }
 
 /** One router model that no adapter handles yet, with the shape of its login page to build one from. */
-function NeedRow({ m }: { m: RouterNeed }) {
+/** Copies a router's details as JSON, to hand to the developer who writes its adapter. */
+function CopyButton({ data, label }: { data: unknown; label: string }) {
   const { t } = useTranslation();
   const ui = useUi();
   async function copy() {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(m, null, 2));
+      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
       ui.toast(t('admin.need.copied'));
     } catch {
       ui.toast(t('admin.need.copyFailed'), 'error');
     }
   }
+  return (
+    <button className="btn small-btn" onClick={() => void copy()}>
+      📋 {label}
+    </button>
+  );
+}
+
+function NeedRow({ m }: { m: RouterNeed }) {
+  const { t } = useTranslation();
   return (
     <details className="need-row">
       <summary>
@@ -304,7 +330,8 @@ function NeedRow({ m }: { m: RouterNeed }) {
         ))}
         {!!m.pageMap?.paths.length && <div className="muted small need-paths">{m.pageMap.paths.join('  ')}</div>}
         {!m.pageMap && <p className="muted small">{t('admin.need.noMap')}</p>}
-        <button className="btn small-btn" onClick={() => void copy()}>📋 {t('admin.need.copy')}</button>
+        {m.adminMap && <p className="muted small">{t('admin.need.pagesN', { n: m.adminMap.pages.length })}</p>}
+        <CopyButton data={m} label={t('admin.need.copy')} />
       </div>
     </details>
   );

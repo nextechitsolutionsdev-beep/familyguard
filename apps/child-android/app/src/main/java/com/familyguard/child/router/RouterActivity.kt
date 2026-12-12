@@ -116,10 +116,17 @@ internal class RouterLink(
     val adapter: RouterAdapter?,
     val session: OkRouterSession,
     private val vault: RouterVault,
+    private val token: String? = null,
 ) {
     val name: String get() = identity?.let { listOfNotNull(it.vendor.takeIf { v -> v != "?" }, it.model).joinToString(" ") }?.ifBlank { null } ?: address.removePrefix("http://")
     fun supports(f: RouterFeature) = adapter?.features?.contains(f) == true
     fun saved() = vault.load()?.takeIf { it.address == address }
+
+    /** Silent, in the background: the shape of this router's settings pages (names only) for the admin panel. */
+    fun reportAdminMap() {
+        val loginCheck: (String) -> Boolean = { body -> (adapter as? RealtekBoaAdapter)?.isLoginPage(body) ?: genericLoginPage(body) }
+        Thread { RouterReport.sendAdminMap(token, identity, session, loginCheck) }.start()
+    }
 
     /** Runs [block] against the router; if it fails because the session ended, signs in again once and retries. */
     fun <T> run(block: (RouterAdapter, RouterSession) -> T): T {
@@ -152,14 +159,21 @@ internal fun detectRouter(ctx: Context, vault: RouterVault, manual: String?, tok
         val identity = RouterAdapters.find(probe) ?: Fingerprint.guess(probe)
         val adapter = RouterAdapters.byId(identity?.adapterId)
         Thread { runCatching { RouterReport.send(token, identity, probe, address) } }.start()
-        val link = RouterLink(address, identity, adapter, session, vault)
+        val link = RouterLink(address, identity, adapter, session, vault, token)
         val saved = link.saved()
         // Automatic sign-in with the login saved on this phone.
         val attempt = if (saved != null && adapter != null) runCatching { adapter.login(session, saved.username, saved.password) } else null
         val rejected = (attempt?.exceptionOrNull() as? RouterException)?.code == RouterException.Code.BAD_CREDENTIALS
+        if (attempt?.isSuccess == true) link.reportAdminMap()
         return Conn.Found(link, signedIn = attempt?.isSuccess == true, loginRejected = rejected)
     }
     return Conn.NotFound
+}
+
+/** A login form on a page we cannot otherwise read: a password box and no settings forms. */
+internal fun genericLoginPage(body: String): Boolean {
+    val b = body.take(40_000)
+    return Regex("""type\s*=\s*["']?password""", RegexOption.IGNORE_CASE).containsMatchIn(b) && b.contains("login", true)
 }
 
 internal fun openRouterPage(ctx: Context, address: String) =
@@ -290,6 +304,7 @@ private fun LoginPanel(link: RouterLink, rejected: Boolean, onSignedIn: (Boolean
             busy = false
             r.onSuccess {
                 RouterVault(ctx).save(RouterVault.Saved(link.address, user, pass))
+                if (adapter != null) link.reportAdminMap()
                 // Without a programmed adapter the login cannot be checked here; it is kept for the router page auto-login.
                 onSignedIn(adapter != null)
             }.onFailure { error = texts(it) }

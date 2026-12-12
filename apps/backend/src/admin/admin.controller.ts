@@ -164,12 +164,16 @@ export class AdminController {
   @Get('routers')
   async routers() {
     const models = await this.db.query(
-      `SELECT vendor, model, count(DISTINCT family_id)::int AS families, sum(times_opened)::int AS opens,
-              bool_or(supported) AS supported, max(last_seen_at) AS last_seen_at,
-              string_agg(DISTINCT NULLIF(firmware, ''), ', ') AS firmwares
-         FROM router_reports WHERE family_id IN (${REAL_FAMILIES})
-        GROUP BY vendor, model
-        ORDER BY families DESC, last_seen_at DESC`,
+      `SELECT g.*, l.page_map, l.admin_map, l.login_path, l.gateway
+         FROM (SELECT vendor, model, count(DISTINCT family_id)::int AS families, sum(times_opened)::int AS opens,
+                      bool_or(supported) AS supported, max(last_seen_at) AS last_seen_at,
+                      string_agg(DISTINCT NULLIF(firmware, ''), ', ') AS firmwares
+                 FROM router_reports WHERE family_id IN (${REAL_FAMILIES})
+                GROUP BY vendor, model) g
+         LEFT JOIN LATERAL (SELECT page_map, admin_map, login_path, gateway FROM router_reports r
+                             WHERE r.vendor = g.vendor AND r.model = g.model AND r.family_id IN (${REAL_FAMILIES})
+                             ORDER BY (r.admin_map IS NULL), r.last_seen_at DESC LIMIT 1) l ON true
+        ORDER BY g.families DESC, g.last_seen_at DESC`,
     );
     const recent = await this.db.query(
       `SELECT r.vendor, r.model, r.firmware, r.page_title, r.supported, r.last_seen_at, u.email
@@ -180,7 +184,7 @@ export class AdminController {
     // Models no adapter handles yet, most homes first, with the latest page shape to build an adapter from.
     const needSupport = await this.db.query(
       `SELECT g.vendor, g.model, g.families, g.opens, g.firmwares, g.gateways, g.last_seen_at,
-              l.page_title, l.server_header, l.login_path, l.page_map
+              l.page_title, l.server_header, l.login_path, l.page_map, l.admin_map
          FROM (SELECT vendor, model, count(DISTINCT family_id)::int AS families, sum(times_opened)::int AS opens,
                       string_agg(DISTINCT NULLIF(firmware, ''), ', ') AS firmwares,
                       string_agg(DISTINCT gateway, ', ') AS gateways, max(last_seen_at) AS last_seen_at
@@ -188,7 +192,7 @@ export class AdminController {
                 WHERE family_id IN (${REAL_FAMILIES})
                 GROUP BY vendor, model
                HAVING NOT bool_or(supported)) g
-         JOIN LATERAL (SELECT page_title, server_header, login_path, page_map FROM router_reports r
+         JOIN LATERAL (SELECT page_title, server_header, login_path, page_map, admin_map FROM router_reports r
                         WHERE r.vendor = g.vendor AND r.model = g.model AND r.family_id IN (${REAL_FAMILIES})
                         ORDER BY (r.page_map IS NULL), r.last_seen_at DESC LIMIT 1) l ON true
         ORDER BY g.families DESC, g.last_seen_at DESC
@@ -206,6 +210,7 @@ export class AdminController {
         serverHeader: m.server_header,
         loginPath: m.login_path,
         pageMap: m.page_map,
+        adminMap: m.admin_map,
         lastSeenAt: new Date(m.last_seen_at).toISOString(),
       })),
       models: models.rows.map((m) => ({
@@ -215,6 +220,10 @@ export class AdminController {
         opens: m.opens,
         supported: m.supported,
         firmwares: m.firmwares,
+        gateway: m.gateway,
+        loginPath: m.login_path,
+        pageMap: m.page_map,
+        adminMap: m.admin_map,
         lastSeenAt: new Date(m.last_seen_at).toISOString(),
       })),
       recent: recent.rows.map((r) => ({

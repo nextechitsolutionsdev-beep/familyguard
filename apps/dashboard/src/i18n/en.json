@@ -397,7 +397,10 @@
       "copy": "Copy details (for the developer)",
       "copied": "Copied ✓",
       "copyFailed": "Could not copy",
-      "noMap": "No page shape yet for this model (comes from app 0.10.0)."
+      "noMap": "No page shape yet for this model (comes from app 0.10.0).",
+      "pages": "Settings pages",
+      "pagesN": "{{n}} pages: copy",
+      "copyShort": "Copy"
     }
   }
 }

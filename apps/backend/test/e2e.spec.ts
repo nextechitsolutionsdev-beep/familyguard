@@ -576,6 +576,23 @@ describeDb('FamilyGuard API (e2e)', () => {
       expect(stats.body.routerModelsNeedSupport).toBeGreaterThanOrEqual(3);
     });
 
+    it('after signing in to the router, the app sends the admin page map (names only); the owner can copy it', async () => {
+      const adminMap = {
+        pages: [
+          { path: '/home.htm', forms: [] },
+          { path: '/fw_mac.htm', forms: [{ action: '/boafrm/formFilter', method: 'post', fields: [{ name: 'mac', type: 'text' }, { name: 'enabled', type: 'checkbox' }] }] },
+        ],
+      };
+      const body = { vendor: 'D-Link', model: 'DWR-M920', firmware: '', adminMap };
+      await request(http).post('/v1/router-reports/admin-map').send(body).expect(401);
+      await request(http).post('/v1/router-reports/admin-map').set(authB()).send({ ...body, adminMap: { pages: [{ path: '/x', forms: [], value: 'secret' }] } }).expect(400);
+      await request(http).post('/v1/router-reports/admin-map').set(authB()).send(body).expect(204);
+      const res = await request(http).get('/v1/admin/routers').set(authA()).expect(200);
+      const dwr = res.body.models.find((m: any) => m.model === 'DWR-M920');
+      expect(dwr.adminMap).toEqual(adminMap);
+      expect(dwr.opens).toBe(1); // the map does not count as another visit
+    });
+
     it('new families start a 30-day trial; the owner sees trial and paid counts and estimated income', async () => {
       const before = await request(http).get('/v1/admin/stats').set(authA()).expect(200);
       expect(before.body.subscriptions.trial).toBeGreaterThanOrEqual(2);

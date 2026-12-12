@@ -56,4 +56,29 @@ object RouterReport {
             client.newCall(req).execute().close()
         }
     }
+
+    @Serializable
+    private data class AdminBody(val vendor: String, val model: String, val firmware: String, val adminMap: RouterCrawler.AdminMap)
+
+    private val adminMapSent: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * After a successful sign-in: reads the router's admin menu (read-only, see [RouterCrawler]) and sends the
+     * shape of its settings pages (page paths, form addresses, field names and types; never a value), once per
+     * router per app run, so adapters can be finished for models whose page names we do not know yet.
+     */
+    fun sendAdminMap(accessToken: String?, identity: RouterIdentity?, session: RouterSession, isLoginPage: (String) -> Boolean) {
+        if (accessToken == null || !adminMapSent.add(session.baseUrl)) return
+        runCatching {
+            val map = RouterCrawler.adminMap(RouterCrawler.crawl(session, isLoginPage, maxPages = 60))
+            if (map.pages.isEmpty()) return
+            val body = AdminBody(identity?.vendor?.takeIf { it != "?" } ?: "Unknown", identity?.model.orEmpty().take(60), identity?.firmware.orEmpty().take(80), map)
+            val req = Request.Builder()
+                .url(BuildConfig.DEFAULT_SERVER_URL.trimEnd('/') + "/v1/router-reports/admin-map")
+                .header("Authorization", "Bearer $accessToken")
+                .post(json.encodeToString(AdminBody.serializer(), body).toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(req).execute().close()
+        }
+    }
 }

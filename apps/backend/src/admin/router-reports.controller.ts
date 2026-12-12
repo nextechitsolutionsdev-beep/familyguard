@@ -7,6 +7,10 @@ import { AuthUser, CurrentUser } from '../common/request';
 import { DatabaseService } from '../database/database.service';
 
 const s = (max: number) => z.string().trim().max(max);
+const formShape = z
+  .object({ action: s(200), method: s(10), fields: z.array(z.object({ name: s(60), type: s(20) }).strict()).max(40) })
+  .strict();
+
 const reportSchema = z.object({
   vendor: s(40).min(1),
   model: s(60).default(''),
@@ -22,21 +26,14 @@ const reportSchema = z.object({
     .catch(null),
   loginPath: s(200).nullish(),
   // Shape of the login page: form addresses, field names and types. There is no place for values.
-  pageMap: z
-    .object({
-      forms: z
-        .array(
-          z.object({
-            action: s(200),
-            method: s(10),
-            fields: z.array(z.object({ name: s(60), type: s(20) }).strict()).max(40),
-          }).strict(),
-        )
-        .max(6),
-      paths: z.array(s(200)).max(60),
-    })
-    .strict()
-    .nullish(),
+  pageMap: z.object({ forms: z.array(formShape).max(6), paths: z.array(s(200)).max(60) }).strict().nullish(),
+});
+
+const adminMapSchema = z.object({
+  vendor: s(40).min(1),
+  model: s(60).default(''),
+  firmware: s(80).default(''),
+  adminMap: z.object({ pages: z.array(z.object({ path: s(200), forms: z.array(formShape).max(6) }).strict()).max(80) }).strict(),
 });
 
 /**
@@ -80,6 +77,22 @@ export class RouterReportsController {
         r.loginPath ?? null,
         r.pageMap ? JSON.stringify(r.pageMap) : null,
       ],
+    );
+  }
+
+  /** After the parent signed in to the router: the shape of its admin pages (names only, never values). */
+  @Post('router-reports/admin-map')
+  @HttpCode(204)
+  @RateLimit(10, 60)
+  async adminMap(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    const r = parse(adminMapSchema, body);
+    const fam = await this.db.query('SELECT family_id FROM family_members WHERE user_id = $1 ORDER BY family_id LIMIT 1', [user.id]);
+    if (!fam.rows.length) throw new AppError(404, 'FAMILY_NOT_FOUND');
+    await this.db.query(
+      `INSERT INTO router_reports (family_id, user_id, vendor, model, firmware, admin_map, times_opened)
+       VALUES ($1,$2,$3,$4,$5,$6,0)
+       ON CONFLICT (family_id, vendor, model, firmware) DO UPDATE SET admin_map = EXCLUDED.admin_map`,
+      [fam.rows[0].family_id, user.id, r.vendor, r.model, r.firmware, JSON.stringify(r.adminMap)],
     );
   }
 }

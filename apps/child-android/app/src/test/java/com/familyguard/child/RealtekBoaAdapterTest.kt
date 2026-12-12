@@ -5,6 +5,7 @@ import com.familyguard.child.router.HttpResult
 import com.familyguard.child.router.NetDevice
 import com.familyguard.child.router.RealtekBoaAdapter
 import com.familyguard.child.router.RouterException
+import com.familyguard.child.router.RouterCrawler
 import com.familyguard.child.router.RouterProbe
 import com.familyguard.child.router.RouterSession
 import org.junit.Assert.assertEquals
@@ -26,6 +27,11 @@ private class FakeBoaRouter(private val password: String = "sticker-pass") : Rou
     var aclMode = "2" // 0 off, 1 allow-list, 2 deny-list
     val acl = mutableListOf<String>() // plain MACs
     var ignoreChanges = false // a router that answers OK but saves nothing
+    var aclAvailable = true // Wi-Fi access list page (formWlAc)
+    var filterPath: String? = null // MAC filter page (formFilter), only linked from the menu
+    var filterEnabled = false
+    val filter = mutableListOf<String>()
+    val gets = mutableListOf<String>()
     val posts = mutableListOf<Pair<String, Map<String, String>>>()
 
     private val loginPage = """<html><form action="/boafrm/formLoginSetup" method="post"><input name="username"><input type="password" name="password"></form>login</html>"""
@@ -38,8 +44,19 @@ private class FakeBoaRouter(private val password: String = "sticker-pass") : Rou
     private fun colon(mac: String) = mac.chunked(2).joinToString(":").lowercase()
 
     override fun get(path: String, headers: Map<String, String>): HttpResult {
+        gets += path
         if (!loggedIn && path != "/") return HttpResult(200, loginPage)
+        if (path == filterPath) return HttpResult(200, buildString {
+            append("""<form action="/boafrm/formFilter" method=POST name="formFilterAdd"><input type="checkbox" name="enabled" value="ON" ${if (filterEnabled) "checked" else ""}>""")
+            append("""<input type="text" name="mac" value=""><input type="text" name="comment" value=""><input type="submit" value="Apply Changes" name="addFilterMac">""")
+            append("""<input type="hidden" value="$path" name="submit-url"></form><form action="/boafrm/formFilter" method=POST name="formFilterDel"><table>""")
+            filter.forEachIndexed { i, m -> append("""<tr><td>${colon(m)}</td><td>FamilyGuard</td><td><input type="checkbox" name="select$i" value="ON"></td></tr>""") }
+            append("""</table><input type="submit" value="Delete Selected" name="deleteSelFilterMac"><input type="hidden" value="$path" name="submit-url"></form>""")
+        })
+        if (path == "/wlactrl.htm" && !aclAvailable) return HttpResult(404, "")
         return when (path) {
+            "/home.htm" -> HttpResult(200, """<a href="wlbasic.htm">Wireless</a><a href="firewall/menu.htm">Firewall</a><a href="reboot.htm">Reboot</a><a href="/boafrm/formLogout">Logout</a>""")
+            "/firewall/menu.htm" -> HttpResult(200, filterPath?.let { """<a href="$it">MAC Filter</a>""" } ?: "<p>none</p>")
             "/wlbasic.htm" -> HttpResult(200, """<form action="/boafrm/formWlanSetup" method="POST">
                 <input type="text" name="ssid" value="$ssid">
                 <select name="hiddenSSID"><option value="0" ${if (!hidden) "selected" else ""}>No</option><option value="1" ${if (hidden) "selected" else ""}>Yes</option></select>
@@ -76,6 +93,13 @@ private class FakeBoaRouter(private val password: String = "sticker-pass") : Rou
         when (path) {
             "/boafrm/formWlanSetup" -> { ssid = f["ssid"]!!; hidden = f["hiddenSSID"] == "1" }
             "/boafrm/formWlEncrypt" -> psk = f["pskValue"]!!
+            "/boafrm/formFilter" -> {
+                if (f.containsKey("addFilterMac")) { filterEnabled = f["enabled"] == "ON"; filter += f["mac"]!!.uppercase() }
+                if (f.containsKey("deleteSelFilterMac")) {
+                    val keep = filter.filterIndexed { i, _ -> f["select$i"] != "ON" }
+                    filter.clear(); filter += keep
+                }
+            }
             "/boafrm/formWlAc" -> {
                 aclMode = f["wlanAcEnabled"] ?: aclMode
                 if (f.containsKey("addFilterMac")) acl += f["mac"]!!.uppercase()
@@ -193,6 +217,43 @@ class RealtekBoaAdapterTest {
             assertEquals(RouterException.Code.FEATURE_UNSUPPORTED, e.code)
             assertTrue(r.acl.isEmpty())
         }
+    }
+}
+
+class RealtekBoaMacFilterTest {
+    private val kid = NetDevice("AA:BB:CC:DD:EE:01", "192.168.0.10", "kid-phone", true, null, null, false)
+
+    @Test
+    fun findsTheMacFilterPageThroughTheMenuAndCutsTheInternet() {
+        val r = FakeBoaRouter().apply { aclAvailable = false; filterPath = "/fw_dlink_mac.htm" }
+        RealtekBoaAdapter.login(r, "admin", "sticker-pass")
+        RealtekBoaAdapter.setBlocked(r, kid, true)
+        assertEquals(listOf("AABBCCDDEE01"), r.filter)
+        assertTrue(r.filterEnabled)
+        assertTrue(RealtekBoaAdapter.devices(r).first { it.mac == kid.mac }.blocked)
+
+        RealtekBoaAdapter.setBlocked(r, kid, false)
+        assertTrue(r.filter.isEmpty())
+        assertFalse(RealtekBoaAdapter.devices(r).first { it.mac == kid.mac }.blocked)
+        // Reading the menu never opened an action page.
+        assertFalse(r.gets.any { it.contains("reboot") || it.contains("boafrm") })
+    }
+
+    @Test
+    fun aListedDeviceIsNotReportedBlockedWhileTheFilterIsOff() {
+        val r = FakeBoaRouter().apply { aclAvailable = false; filterPath = "/macfilter.htm"; filter += "AABBCCDDEE01"; filterEnabled = false }
+        RealtekBoaAdapter.login(r, "admin", "sticker-pass")
+        assertFalse(RealtekBoaAdapter.devices(r).first { it.mac == kid.mac }.blocked)
+    }
+}
+
+class RouterCrawlerTest {
+    @Test
+    fun opensOnlyPlainPagesAndSkipsActions() {
+        assertTrue(RouterCrawler.safeToOpen("/macfilter.htm"))
+        assertTrue(RouterCrawler.safeToOpen("/"))
+        listOf("/reboot.htm", "/logout.htm", "/boafrm/formFilter", "/cgi-bin/x.cgi", "/factory_default.htm", "/upgrade.html", "/style.css", "x.htm")
+            .forEach { assertFalse(it, RouterCrawler.safeToOpen(it)) }
     }
 }
 

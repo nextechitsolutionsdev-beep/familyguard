@@ -31,7 +31,7 @@ release/            built APK, served by the API at /download/FamilyGuard-Child.
 | Android ↔ live server contract test | start a server, then `scripts\test-device-contract.ps1 -Base http://localhost:8080` |
 | Test a server without touching the owner's | `cd apps\backend; $env:PORT=8090; node dist\main.js` (same DB) |
 
-Current test counts: backend 70, Android JVM 56 (incl. the live contract test, skipped without a server), dashboard 3. Keep them green and add tests with every feature.
+Current test counts: backend 71, Android JVM 59 (incl. the live contract test, skipped without a server), dashboard 3. Keep them green and add tests with every feature.
 
 ## Gotchas (each of these cost time before)
 - **Paths with spaces** (`Desktop\next web\...`) break `sdkmanager.bat` and are risky for PostgreSQL, which is why the tools are in `C:\FamilyGuardTools`. Pass SDK package names through `--package_file`: cmd.exe splits `platforms;android-35` at the semicolon.

@@ -21,7 +21,8 @@ object RealtekBoaAdapter : RouterAdapter {
     private val devicePages = listOf("/dhcptbl.htm", "/wlstatbl.htm?wlan_id=0", "/wlstatbl.htm", "/wlstatbl.htm?wlan_id=1", "/lan_dhcp_list.htm", "/status.htm")
     private val wifiPages = listOf("/wlbasic.htm", "/wlbasic.htm?wlan_id=0", "/wifi_basic.htm", "/wlan_basic.htm")
     private val securityPages = listOf("/wlwpa.htm", "/wlwpa.htm?wlan_id=0", "/wlsecurity.htm", "/wifi_security.htm")
-    private val aclPages = listOf("/wlactrl.htm", "/wlactrl.htm?wlan_id=0", "/wlan_acl.htm", "/macfilter.htm")
+    private val aclPages = listOf("/wlactrl.htm", "/wlactrl.htm?wlan_id=0", "/wlan_acl.htm")
+    private val macFilterPages = listOf("/macfilter.htm", "/mac_filter.htm", "/fw_macfilter.htm", "/firewall_mac.htm", "/macfilter.asp", "/fw_mac.htm")
     private val rebootPages = listOf("/reboot.htm", "/restart.htm", "/saveconf.htm", "/system_reboot.htm")
 
     override fun recognise(probe: RouterProbe): RouterIdentity? {
@@ -88,35 +89,94 @@ object RealtekBoaAdapter : RouterAdapter {
         return byMac.values.map { it.copy(blocked = it.mac in blocked) }
     }
 
-    /** Blocks a device from the Wi-Fi with the router's own MAC filter ("deny these devices"). */
+    /**
+     * "Cut internet" for one device. First choice: the router's MAC filter (formFilter: listed devices get
+     * no internet, over Wi-Fi or cable). Fallback: the Wi-Fi access list (formWlAc, deny mode).
+     * After posting, the router's list is read again; only a confirmed change counts as success.
+     */
     override fun setBlocked(session: RouterSession, device: NetDevice, blocked: Boolean) {
-        val (path, page) = formPage(session, aclPages, "formWlAc") ?: throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
-        val form = HtmlForms.find(page, "formWlAc")!!
+        val filter = filterPage(session)
         val macPlain = device.mac.replace(":", "")
         if (blocked) {
-            val mode = form.fields["wlanAcEnabled"] ?: scriptSelect(page, "wlanAcEnabled")
-            // "1" = only listed devices may connect: adding a device there would not block it. Refuse safely.
-            if (mode == "1") throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED, "allow-list mode")
-            val fields = form.with(mapOf("wlanAcEnabled" to "2", "mac" to macPlain, "comment" to "FamilyGuard", "addFilterMac" to "Add", "submit-url" to path))
-            post(session, form, fields)
+            if (filter != null) {
+                val (path, page) = filter
+                val add = filterForms(page).firstOrNull { isAddForm(it) } ?: throw RouterException(RouterException.Code.UNEXPECTED_RESPONSE, "no add form")
+                post(session, add, add.with(fillFromScript(page, add) + mapOf(
+                    "enabled" to "ON", "mac" to macPlain, "comment" to "FamilyGuard", "addFilterMac" to "Apply Changes", "submit-url" to path,
+                )))
+            } else {
+                val (path, page) = formPage(session, aclPages, "formWlAc") ?: throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED)
+                val form = HtmlForms.find(page, "formWlAc")!!
+                val mode = form.fields["wlanAcEnabled"] ?: scriptSelect(page, "wlanAcEnabled")
+                // "1" = only listed devices may connect: adding a device there would not block it. Refuse safely.
+                if (mode == "1") throw RouterException(RouterException.Code.FEATURE_UNSUPPORTED, "allow-list mode")
+                post(session, form, form.with(mapOf("wlanAcEnabled" to "2", "mac" to macPlain, "comment" to "FamilyGuard", "addFilterMac" to "Add", "submit-url" to path)))
+            }
         } else {
-            val idx = aclRowIndex(page, device.mac) ?: return
-            val fields = form.with(mapOf("select$idx" to "ON", "deleteSelFilterMac" to "Delete Selected", "submit-url" to path))
-            post(session, form, fields)
+            // Remove it from every list it is on.
+            filter?.let { (path, page) ->
+                val idx = rowIndex(page, device.mac) ?: return@let
+                val del = filterForms(page).firstOrNull { it.raw.contains("deleteSelFilterMac", true) || it.raw.contains("select$idx") } ?: filterForms(page).first()
+                post(session, del, del.with(mapOf("select$idx" to "ON", "deleteSelFilterMac" to "Delete Selected", "submit-url" to path)))
+            }
+            formPage(session, aclPages, "formWlAc")?.let { (path, page) ->
+                val idx = rowIndex(page, device.mac) ?: return@let
+                val form = HtmlForms.find(page, "formWlAc")!!
+                post(session, form, form.with(mapOf("select$idx" to "ON", "deleteSelFilterMac" to "Delete Selected", "submit-url" to path)))
+            }
         }
         // Read back.
         if ((device.mac in blockedMacs(session)) != blocked) throw RouterException(RouterException.Code.UNEXPECTED_RESPONSE, "not applied")
     }
 
     private fun blockedMacs(session: RouterSession): Set<String> {
-        val (_, page) = formPage(session, aclPages, "formWlAc") ?: return emptySet()
-        val form = HtmlForms.find(page, "formWlAc")
-        val mode = form?.fields?.get("wlanAcEnabled") ?: scriptSelect(page, "wlanAcEnabled")
-        if (mode != "2") return emptySet()
-        return HtmlForms.tableRows(page).mapNotNull { r -> r.firstNotNullOfOrNull { MAC_RE.find(it)?.value?.let(::normaliseMac) } }.toSet()
+        val out = HashSet<String>()
+        filterPage(session)?.let { (_, page) ->
+            val add = filterForms(page).firstOrNull { isAddForm(it) }
+            val enabled = add?.fields?.get("enabled") == "ON" || Regex("""\.enabled\.checked\s*=\s*(true|1)""").containsMatchIn(page) ||
+                Regex("""name\s*=\s*["']?enabled["']?[^>]*\bchecked""", RegexOption.IGNORE_CASE).containsMatchIn(page)
+            if (enabled) out += listedMacs(page)
+        }
+        formPage(session, aclPages, "formWlAc")?.let { (_, page) ->
+            val mode = HtmlForms.find(page, "formWlAc")?.fields?.get("wlanAcEnabled") ?: scriptSelect(page, "wlanAcEnabled")
+            if (mode == "2") out += listedMacs(page)
+        }
+        return out
     }
 
-    private fun aclRowIndex(page: String, mac: String): Int? {
+    private fun listedMacs(page: String): Set<String> =
+        HtmlForms.tableRows(page).mapNotNull { r -> r.firstNotNullOfOrNull { MAC_RE.find(it)?.value?.let(::normaliseMac) } }.toSet()
+
+    private fun filterForms(page: String) = HtmlForms.parse(page).filter { it.action.contains("formFilter", true) }
+
+    /** The "add a device" form of the MAC filter page (it has a "mac" box). */
+    private fun isAddForm(f: HtmlForm) = "mac" in f.fields || f.raw.contains("addFilterMac", true)
+
+    private fun isMacFilterPage(page: String) = filterForms(page).any { isAddForm(it) } && !isLoginPage(page)
+
+    /** Where the MAC filter page is on each router (page names differ between firmwares; found once, then remembered). */
+    private val filterPathCache: MutableMap<RouterSession, String> = java.util.Collections.synchronizedMap(java.util.WeakHashMap())
+    private val filterMissing: MutableMap<RouterSession, Boolean> = java.util.Collections.synchronizedMap(java.util.WeakHashMap())
+
+    private fun filterPage(session: RouterSession): Pair<String, String>? {
+        val known = listOfNotNull(filterPathCache[session]) + macFilterPages
+        for (p in known) {
+            val res = runCatching { session.get(p) }.getOrNull() ?: continue
+            if (res.status == 200 && isMacFilterPage(res.body)) { filterPathCache[session] = p; return p to res.body }
+        }
+        // Not under a known name: follow the router's own menu (read-only) until the page is found.
+        if (filterMissing[session] == true) return null
+        val pages = RouterCrawler.crawl(session, ::isLoginPage, maxPages = 50) { _, body -> isMacFilterPage(body) }
+        val hit = pages.entries.lastOrNull()?.takeIf { isMacFilterPage(it.value) }
+        if (hit == null) {
+            if (pages.size > 1) filterMissing[session] = true // the menu was readable and has no MAC filter
+            return null
+        }
+        filterPathCache[session] = hit.key
+        return hit.key to hit.value
+    }
+
+    private fun rowIndex(page: String, mac: String): Int? {
         // Rows carry checkboxes named select0, select1, ... in table order.
         val rows = Regex("""<tr\b[^>]*>(.*?)</tr>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).findAll(page)
         for (r in rows) {
